@@ -1,4 +1,4 @@
-# Shanuuu’s Subscription Tracker 3.0
+# Shanuuu’s Subscription Tracker 1.3
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
@@ -45,5 +45,7 @@ Public auth settings are now fetched live at app startup and on OAuth selection;
 - Startup checks the remembered Keychain session before showing the login form. Name and avatar are read from verified identity metadata and locally editable per account. Changing login email uses Supabase email-change confirmation; include {{ .Token }} in the Change Email Address email template. Name/photo overrides and subscriptions remain local to the device.
 - Additional icons are downloaded during CI from mapped official website domains when available; exact asset source URLs are recorded in site-artwork-sources.json. Icon availability is not universal; unmatched or blocked sites retain initials.
 
-## Version 3.0 release
-The v1.4 preview is promoted to the private release line. No new feature changes beyond the version label/cache revision are included in 3.0. Keep the existing bundle identifier. The release workflow compiles and validates the device IPA and produces a SHA-256 checksum. A CI success does not prove physical-device OAuth or SMTP delivery; verify both in the installed app. Auth uses live provider settings, so credential changes do not require recompiling the IPA.
+## Version 1.3 release (corrected numbering)
+The v1.4 preview is promoted to the private release line. No new feature changes beyond the version label/cache revision are included in the corrected release. Keep the existing bundle identifier. The release workflow compiles and validates the device IPA and produces a SHA-256 checksum. A CI success does not prove physical-device OAuth or SMTP delivery; verify both in the installed app. Auth uses live provider settings, so credential changes do not require recompiling the IPA.
+
+The accidental v3.0 is replaced by v1.3 (build 8) at the owner's request. The correction workflow checks the old tag, verifies the new IPA and checksum, and removes the accidental release only after the replacement is confirmed. Future releases resume normal version checks.

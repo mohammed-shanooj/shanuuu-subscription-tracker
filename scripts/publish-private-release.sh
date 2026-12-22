@@ -41,6 +41,40 @@ if grep -Fxq "$tag" <<< "$tags"; then
   echo "::warning::Tag $tag already exists without a release. Left unchanged; create its release from the correct historical build, or increment version for a new release."
   exit 0
 fi
+# One-time, explicitly requested correction of the accidentally numbered v3.0 release.
+# Only the verified original release may be superseded; never overwrite an existing v1.3.
+if [[ "$VERSION" == 1.3 && "$BUILD_NUMBER" == 8 ]]; then
+  old_tag=v3.0
+  old_commit=6a32d2cc33705078fa5fda5838d0576b02fec868
+  old_ipa=Shanuuu_Subscription_Tracker_v3.0.ipa
+  old_release="$(gh release view "$old_tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets)"
+  jq -e --arg tag "$old_tag" --arg ipa "$old_ipa" '
+    .tagName == $tag and (.isDraft|not) and (.isPrerelease|not)
+    and ([.assets[].name] | sort) == ([$ipa, ($ipa + ".sha256")] | sort)
+  ' <<< "$old_release" >/dev/null
+  test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$old_tag" --jq '.object.sha')" = "$old_commit"
+  # Publish the newly compiled v1.3 before deleting the mistaken release.
+  (cd dist && sha256sum "$IPA_NAME" > "$IPA_NAME.sha256")
+  gh release create "$tag" "$ipa" "$ipa.sha256" \
+    --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+    --title "Shanuuu’s V1.3" --latest \
+    --notes "Corrected marketing version 1.3 (build 8); replaces the mistakenly numbered v3.0. All features are retained. Unsigned ARM64 iOS IPA. Sign with Feather using the same effective bundle identifier and compatible signing identity. Back up your data before updating; the lower marketing version may be treated as a downgrade by your installer. Real authentication and email delivery require device testing."
+  test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$IPA_NAME" --pattern "$IPA_NAME.sha256" --dir "$tmp"
+  (cd "$tmp" && sha256sum -c "$IPA_NAME.sha256")
+  cmp "$ipa" "$tmp/$IPA_NAME"
+  cmp "$ipa.sha256" "$tmp/$IPA_NAME.sha256"
+  # The replacement is now verified byte-for-byte. Remove only the known accidental release/tag.
+  test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$old_tag" --jq '.object.sha')" = "$old_commit"
+  gh release delete "$old_tag" --cleanup-tag --yes --repo "$GITHUB_REPOSITORY"
+  test "$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '[.[] | select(.tagName=="v3.0")] | length')" = 0
+  echo "Verified corrected private release v1.3; removed mistaken v3.0 release/tag."
+  echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+  exit 0
+fi
+
 # Reject a version that is older than or equal to any published stable release.
 if ! RELEASES_JSON="$releases" python3 - "$VERSION" <<'PY'
 import json, os, re, sys
