@@ -20,7 +20,7 @@ test -d "$app"
 test -f "$app/Info.plist"
 executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 test -f "$app/$executable"
-xcrun lipo -verify_arch arm64 "$app/$executable"
+xcrun lipo "$app/$executable" -verify_arch arm64
 rm -rf "$stage/Payload/Fashabmu.app"
 ditto "$app" "$stage/Payload/Fashabmu.app"
 rm -f "$out"
