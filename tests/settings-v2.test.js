@@ -1,0 +1,28 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const web=path.join(__dirname,"../Shanuuu/Web");
+const calls=[],handlers={};
+const c=vm.createContext({Date,Intl,console,document:{addEventListener(type,fn){(handlers[type]||=[]).push(fn)}},window:{webkit:{messageHandlers:{settingsAction:{postMessage(body){calls.push(body)}}}},scrollTo(){}},confirm:()=>true});
+vm.runInContext('const esc=v=>String(v??"").replaceAll("&","&amp;"); const trackerAuth={ready:true,user:{id:"test-member",name:"Sample",email:"test@example.com",provider:"github",legacyBackupAvailable:true}}; const data={items:[],currency:"INR"};const currencies=["INR","USD"];const options=()=>"<option>INR</option>";const paidPlans=[["1 month",99],["3 months",299],["6 months",599],["1 year",999]];let trialStart=0;function trialActive(){return !!trialStart}function trialEndLabel(){return "test date"}function profileAvatar(){return "<span>Avatar</span>"}let sheet="";function openSheet(html){sheet=html}function toast(){}function render(){}function authSend(action){globalThis.lastAction=action}let reminderStatus={authorization:"notDetermined"};function remindersGranted(){return false}function reminderDescription(){return "Allow notifications"}',c);
+vm.runInContext(fs.readFileSync(path.join(web,"v2.js"),"utf8"),c);
+const run=src=>vm.runInContext(src,c);
+const root=run("settingsV2()");
+for(const label of ["Account details","Devices &amp; sessions","Cancel a subscription","Request a refund","Open Apple Subscriptions","Contact Support","Send feedback","Rate Shanuuu’s","Invite friends","Backup &amp; restore","Notifications"])assert.ok(root.includes(label),label);
+for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
+assert.ok(run('v2SettingsPage="account";settingsV2()').includes("GitHub"));
+assert.ok(run('v2SettingsPage="data";settingsV2()').includes("Previous device-only backup"));
+const feedback=run('v2SettingsPage="feedback";settingsV2()');
+for(const choice of ["Feature","Bug","Other"])assert.ok(feedback.includes('data-v2-category="'+choice+'"'));
+assert.ok(!feedback.includes('data-v2-category="Review"'));assert.ok(feedback.includes("Send feedback"));assert.ok(feedback.includes("mohammedshanooj03@gmail.com"));
+assert.ok(root.indexOf("Send feedback")<root.indexOf("Contact Support"));
+const member=run("showV2Membership();sheet");
+assert.ok(member.indexOf("Yearly")<member.indexOf("Monthly"));
+for(const item of ["Restore purchases","Redeem code","Terms","Privacy","Continue with Free","Day 28","Day 30"])assert.ok(member.includes(item),item);
+for(const amount of [0,99,299,599,999])assert.ok(member.includes("₹"+amount));
+assert.ok(member.includes("30-day free preview"));assert.ok(member.includes("No automatic billing"));
+assert.ok(run('v2Plan=0;showV2Membership();sheet').includes("Selected future price: ₹99"));
+run('v2Native("feedback",{category:"Bug",message:"Example",reply:"test@example.com"})');
+assert.equal(calls[0].action,"feedback");assert.equal(calls[0].category,"Bug");
+run("trackerAuth.ready=false;v2Native('deleteRequest')");assert.equal(calls.length,1);
+const index=fs.readFileSync(path.join(web,"index.html"),"utf8");assert.ok(!index.includes('id="authGuest"')&&!index.includes('id="launchGuest"'));
+const swift=fs.readFileSync(path.join(web,"../AppDelegate.swift"),"utf8");assert.ok(!swift.includes("enterGuest")&&!swift.includes("guestActive"));assert.ok(swift.includes('"create_user":allowNew'));assert.ok(swift.includes("activeSession != nil"));
+console.log("v2 settings, membership, bridge gating and no-guest checks passed (mock only).");

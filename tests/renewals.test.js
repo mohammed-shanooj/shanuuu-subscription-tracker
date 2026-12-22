@@ -14,7 +14,7 @@ test('forecast({date:"2027-01-15",type:"prepaid",auto:false},"2027-01-01","2027-
 test('forecast({date:"2027-01-15",type:"cancelled",auto:true},"2027-01-01","2027-12-31").length',0);
 test('forecast({date:"2027-01-15",type:"trial",auto:true,cycle:"monthly",renewal:99},"2027-01-01","2027-02-15").map(x=>[x.date,x.eventKind])',[["2027-01-15","Trial ends / first charge"],["2027-02-15","Renews"]]);
 test('paidPlans.map(x=>x[1])',[99,299,599,999]);
-test('trialLength',259200000);
+test('trialLength',2592000000);
 test('Object.keys(serviceCatalog).length',8);
 assert.ok(vm.runInContext("Object.values(serviceCatalog).flat().length",ctx)>800);
 test('mayAdd()',true);

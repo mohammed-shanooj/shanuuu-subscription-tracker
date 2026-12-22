@@ -1,30 +1,12 @@
-# shanuuu-subscription-tracker
-
-It is a subscription tracker developed by me.
-
-**Current version: 1.4 (build 9)** — includes the v1.4 preview authentication and account changes, expanded offline service artwork, existing free tracker features and compatible iPhone installation identity. See [BUILD.md](BUILD.md) for build and upgrade instructions.
-
-New versioned IPAs are automatically published to [private GitHub Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) when the marketing version is increased. See BUILD.md for details.
-
-## v1.3 private preview
-- First-launch sign-in screen, native Supabase Auth requests and account-specific on-device records.
-- Email/password integration and recovery-code screens are implemented, but real customer signup, confirmation, password recovery and Google/Apple providers are not yet activated. The on-device tracker remains accessible so existing local records are not locked away. Export a backup before installing the preview or switching accounts; a new account has separate local records, and no cross-device sync is implemented.
-- Account settings include contact support and feedback/review via email to mohammedshanooj03@gmail.com.
-- Category symbols are shown in selection, listing and detail views. The build tries to bundle additional matching Simple Icons brand marks locally; unidentified brands show initials. Custom services remain supported.
-- The preview is built in the private v1.3-preview branch, not released as the stable v1.3. The home-screen name and bundle identifier remain unchanged.
-
-## v1.3.1 authentication and logo update (private preview)
-- Removed the compile-time authentication readiness switches. The native app now checks live Supabase provider settings. Email registration, sign-in and recovery invoke the real auth endpoints; verified email remains required. Google and Apple buttons check the current provider status when tapped and open secure OAuth only after the provider is configured.
-- Public provider settings do not show whether SMTP delivery or email templates are correct. Configure and verify the production email service, OAuth redirect allowlist and provider credentials before stable release. See BUILD.md. Existing local records remain accessible with the on-device option.
-- Contact Support and Feedback & Review are at the bottom of Settings, both with the same support address.
-- Offline brand catalog merges current and older Simple Icons marks, matching full-color SVG Logos, and selected App Store artwork validated by track ID and name. Unknown marks remain initials; no runtime logo tracking or guessed app icons.
-
-## v1.3 release (corrected numbering)
-- Promotes the v1.4 preview to the private stable release line with marketing version 1.3 and build 8. Google and GitHub OAuth are supported; email verification and recovery depend on configured Supabase SMTP/provider settings. Live sign-in and email delivery require an end-to-end device test.
-- Restores remembered sessions without briefly displaying sign-in; editable account name and photo are stored locally per account. Verified email changes require confirmation. Logo bundling attempts official site icons in addition to package marks and App Store artwork. Unavailable marks retain initials.
-- Export a backup, sign the unsigned IPA in Feather and install over the existing app using the same effective bundle identifier and compatible signing identity. Paid checkout remains unavailable; no public update feed or cross-device sync is implemented.
-
-The originally numbered v3.0 release was a numbering mistake. The corrected release is v1.3 with the same functionality. Back up records; a lower marketing version may be treated as a downgrade by an installer.
-
-## v1.4 stable release
-Promotes the current tracker to official version 1.4 (build 9), preserves v1.3 as a prior private release, and returns release automation to normal increasing-version checks. No feature changes are made in this version-only release. OAuth and SMTP delivery still require real device testing.
+# Shanuuu’s Subscription Tracker — v2.0 draft
+Unpublished local source checkpoint. This is NOT a release or installable IPA.
+- Version 2.0, build 10. Bundle identifier and Home Screen name remain unchanged.
+- Original white interface with account details, profile editing, membership, notifications, backup, account-data export, session controls, cancellation/refund guides, support, review, feedback form and invitation.
+- Signed-in, email-confirmed accounts only. No guest access. Email, Google, GitHub provider order. Back arrow on signup, email-code, password recovery and verification screens. Email-code registration is allowed if Supabase permits verified email registration.
+- Email code resend for signup, email sign-in and forgotten-password recovery: 60-second countdown after a request and a native cooldown on repeat requests. No guarantee of email delivery; the configured SMTP service and templates must work.
+- Existing signed-in accounts retain local records. Older unsigned records are not deleted or silently assigned; signed-in users can export a previous device-only backup after confirming ownership. Back up before upgrading.
+- Optional 30-day PRO preview. Existing four price choices remain informational; no checkout, purchase restoration, voucher redemption or automatic billing. All existing features remain free. Existing preview dates are retained and use the 30-day duration.
+- Support and feedback open an email composer. White feedback form includes Feature, Bug, Other and optional reply address; Rate opens a dedicated review form. Account deletion is a support request, not instant self-service. Data download uses iOS sharing; device controls revoke refresh sessions but cannot enumerate remote devices.
+- Physical iPhone testing and live SMTP delivery verification still required.
+- No GitHub posting, CI build or IPA compiled for v2.0. Draft workflow disabled to prevent accidental release.
+See BUILD.md for the verification checklist.

@@ -41,12 +41,12 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.96, green: 0.97, blue: 0.95, alpha: 1)
+        view.backgroundColor = .white
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.ignoresViewportScaleLimits = false
         let contentController = WKUserContentController()
-        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification", "trackerAuth", "contactSupport"] { contentController.add(self, name: name) }
+        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification", "trackerAuth", "contactSupport", "settingsAction"] { contentController.add(self, name: name) }
         configuration.userContentController = contentController
         web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
@@ -90,12 +90,14 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             if let key = scopedRecordsKey { UserDefaults.standard.set(value, forKey: key) }
         case "scanPhotos": chooseScreenshots()
         case "shareFile": shareFile(message.body)
+        case "settingsAction": if let body = message.body as? [String: Any] { settingsAction(body) }
         case "startTrial":
             var start = UserDefaults.standard.double(forKey: scopedTrialKey)
             if start == 0 {
                 start = Date().timeIntervalSince1970 * 1000
                 UserDefaults.standard.set(start, forKey: scopedTrialKey)
             }
+            scheduleReminders(latestReminderEvents)
             web.callAsyncJavaScript("window.receiveTrialStart(start);", arguments: ["start": start], in: nil, in: .page, completionHandler: nil)
         case "syncReminders":
             guard let payload = message.body as? [String: Any], let events = payload["events"] as? [[String: Any]] else { return }
@@ -140,6 +142,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let email: String
         let name: String
         let avatarURL: String
+        let provider: String
     }
     private lazy var authConfig: AuthConfig? = {
         guard let path = Bundle.main.url(forResource: "auth-config", withExtension: "json", subdirectory: "Web"),
@@ -156,20 +159,19 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private var profileBusy = false
     private var pendingEmail: String?
     private var recoverySession: AccountSession?
-    private var guestActive = false
     private var authBusy = false
-    private var challenge: (email: String, kind: String, remember: Bool)?
+    private var challenge: (email: String, kind: String, remember: Bool, origin: String, requestedAt: Date)?
     private var oauthSession: ASWebAuthenticationSession?
     private var authEpoch = 0
     private let authHTTP = URLSession(configuration: .ephemeral)
-    private var canUseTracker: Bool { guestActive || activeSession != nil }
+    private var canUseTracker: Bool { activeSession != nil }
     private var scopedRecordsKey: String? {
         if let account = activeSession { return recordsKey + "." + account.id }
-        return guestActive ? recordsKey : nil
+        return nil
     }
     private var scopedTrialKey: String {
         if let account = activeSession { return trialKey + "." + account.id }
-        return trialKey
+        return trialKey + ".signed-out"
     }
     private var authKeychainQuery: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
@@ -228,10 +230,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             case "weak_password": message = "Choose a stronger password."
             case "email_address_not_authorized": message = "Email delivery is restricted by the account service. Contact support to activate email delivery."
             case "over_email_send_rate_limit", "over_request_rate_limit": message = "Too many email requests. Wait before requesting another code."
+            case "otp_disabled": message = "Email-code sign-in requires an existing account or enabled email registration. Try signing up, or use another sign-in method."
             case "email_provider_disabled", "signup_disabled": message = "Registration is not enabled on the account service. Please contact support."
             case "user_already_exists", "email_exists": message = "If you already have an account, log in or recover your password."
             case "provider_disabled": message = "This sign-in provider is not enabled yet."
-            case "unexpected_failure" where ["signup","recover","otp","user"].contains(path) && http.statusCode >= 500: message = "The email service could not send the verification message. Please try later or contact support. Your password is not the cause of this server error."
+            case "unexpected_failure" where ["signup","recover","otp","resend","user"].contains(path) && http.statusCode >= 500: message = "The email service could not send the verification message. Please try later or contact support. Your password is not the cause of this server error."
             default: message = http.statusCode == 429 ? "Too many requests. Try again later." : "Authentication was unsuccessful. Check your details or try again."
             }
             throw AuthFailure(message, http.statusCode)
@@ -263,10 +266,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let meta = identity["user_metadata"] as? [String: Any] ?? [:]
         let name = ([meta["full_name"], meta["name"], meta["user_name"], meta["preferred_username"]].compactMap { $0 as? String }.first { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } ?? "").prefix(100)
         let photo = ([meta["avatar_url"], meta["picture"]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? "")
-        return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email, name: String(name), avatarURL: photo)
+        let appMetadata = identity["app_metadata"] as? [String: Any] ?? [:]
+        let provider = appMetadata["provider"] as? String ?? "unknown"
+        return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email, name: String(name), avatarURL: photo, provider: provider)
     }
     private func enterAccount(_ session: AccountSession, remember: Bool) {
-        guestActive = false
         activeSession = session
         rememberAccount = remember
         pendingEmail = UserDefaults.standard.string(forKey: profileKey(session.id) + ".pendingEmail")
@@ -280,22 +284,6 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                    "rememberSaved": saved])
         Task { @MainActor in await self.loadProviderAvatar(session) }
     }
-    private func enterGuest() {
-        authEpoch += 1
-        authBusy = false
-        challenge = nil
-        recoverySession = nil
-        oauthSession?.cancel()
-        oauthSession = nil
-        activeSession = nil
-        pendingEmail = nil
-        rememberAccount = false
-        guestActive = true
-        let records = UserDefaults.standard.string(forKey: recordsKey) ??
-            UserDefaults.standard.string(forKey: "fashabmu.local.records.v1") ?? "null"
-        authReply(["event": "session", "offline": true, "records": records,
-                   "trialStart": UserDefaults.standard.double(forKey: trialKey)])
-    }
     private func clearAccount() {
         authEpoch += 1
         activeSession = nil
@@ -305,20 +293,39 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         profilePickerID = nil
         recoverySession = nil
         challenge = nil
-        guestActive = false
         oauthSession?.cancel()
         oauthSession = nil
         authBusy = false
         writeRefreshToken(nil)
         latestReminderEvents = []
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["shanuuu-pro-preview"])
         scheduleReminders([])
         web.callAsyncJavaScript("window.clearTrackerAccount();", arguments: [:], in: nil, in: .page, completionHandler: nil)
     }
     private func authAction(_ body: [String: Any]) {
         guard let action = body["action"] as? String else { return }
         if action.hasPrefix("profile") { handleProfileAction(action, body: body); return }
-        if action == "guest" { enterGuest(); return }
         if action == "cancel" { authEpoch += 1; challenge = nil; recoverySession = nil; oauthSession?.cancel(); oauthSession = nil; authBusy = false; return }
+        if action == "logoutAll" {
+            guard let session = activeSession, !authBusy, !profileBusy else {
+                authReply(["event":"profileError","message":"Sign in and wait for other account updates."]); return
+            }
+            authBusy = true
+            let epoch = authEpoch
+            Task { @MainActor in
+                defer { if self.authEpoch == epoch { self.authBusy = false } }
+                do {
+                    let fresh = try await self.refreshVerifiedAccount(session.id, epoch: epoch)
+                    _ = try await self.authCall("logout?scope=global", token: fresh.access)
+                    guard self.authEpoch == epoch else { return }
+                    self.clearAccount()
+                    self.authReply(["event":"signedOut","message":"Signed out. Other sessions must sign in again after their access tokens expire."])
+                } catch {
+                    if self.authEpoch == epoch { self.authReply(["event":"profileError","message":"Could not sign out other sessions. Please retry."]) }
+                }
+            }
+            return
+        }
         if action == "logout" {
             let token = activeSession?.access
             clearAccount()
@@ -338,7 +345,6 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             defer { if epoch == self.authEpoch && self.oauthSession == nil { self.authBusy = false } }
             do {
                 if action == "status" {
-                    self.guestActive = false
                     // The launch cover remains visible while restoring the verified session.
                     // Do not delay an existing session with a redundant provider lookup.
                     if let token = self.readRefreshToken() {
@@ -355,7 +361,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     guard let provider = body["provider"] as? String, ["github","google"].contains(provider) else { throw AuthFailure("Unknown sign-in provider.") }
                     try await self.loadProviderSettings()
                     guard epoch == self.authEpoch else { return }
-                    guard self.providerSettings[provider] == true else { throw AuthFailure("\(provider == "github" ? "GitHub" : "Google") sign-in is not enabled on the account service yet. Email sign-in and the on-device tracker remain available.") }
+                    guard self.providerSettings[provider] == true else { throw AuthFailure("\(provider == "github" ? "GitHub" : "Google") sign-in is not enabled on the account service yet. Try another sign-in method or contact support.") }
                     self.startOAuth(provider: provider, remember: remember)
                     return
                 }
@@ -373,16 +379,46 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     // Production email confirmation is required. Never unlock an unverified signup.
                     if result["access_token"] == nil {
                         guard epoch == self.authEpoch else { return }
-                        self.challenge = (email, "email", remember)
-                        self.authReply(["event":"verify", "email": email]); return
+                        self.challenge = (email, "email", remember, "signup", Date())
+                        self.authReply(["event":"verify", "email": email, "retryAfterSeconds":60]); return
                     }
                 } else if action == "forgot" || action == "otp" {
                     let path = action == "forgot" ? "recover" : "otp"
-                    let request: [String: Any] = action == "forgot" ? ["email":email] : ["email":email, "create_user":false]
+                    try await self.loadProviderSettings()
+                    guard epoch == self.authEpoch else { return }
+                    guard self.providerSettings["email"] == true else { throw AuthFailure("Email sign-in is not enabled. Contact support.") }
+                    // New OTP accounts must confirm their email; existing accounts can still sign in.
+                    let allowNew = !self.signupsDisabled && !self.emailAutoConfirm
+                    let request: [String: Any] = action == "forgot" ? ["email":email] : ["email":email, "create_user":allowNew]
                     _ = try await self.authCall(path, body: request)
                     guard epoch == self.authEpoch else { return }
-                    self.challenge = (email, action == "forgot" ? "recovery" : "email", remember)
-                    self.authReply(["event":action == "forgot" ? "recovery" : "verify", "email":email]); return
+                    self.challenge = (email, action == "forgot" ? "recovery" : "email", remember, action, Date())
+                    self.authReply(["event":action == "forgot" ? "recovery" : "verify", "email":email, "retryAfterSeconds":60]); return
+                } else if action == "resendCode" {
+                    guard var pending = self.challenge, self.recoverySession == nil else {
+                        throw AuthFailure("Request an email code first.")
+                    }
+                    // Keep the original address, purpose and remember preference.
+                    // Enforce the cooldown natively even when the WebView is backgrounded.
+                    let remaining = Int(ceil(60 - Date().timeIntervalSince(pending.requestedAt)))
+                    guard remaining <= 0 else {
+                        self.authReply(["event":"resendWait","retryAfterSeconds":remaining,"message":"Please wait before requesting another code."]); return
+                    }
+                    pending.requestedAt = Date()
+                    self.challenge = pending
+                    switch pending.origin {
+                    case "signup":
+                        _ = try await self.authCall("resend", body: ["type":"signup","email":pending.email])
+                    case "forgot":
+                        _ = try await self.authCall("recover", body: ["email":pending.email])
+                    case "otp":
+                        _ = try await self.authCall("otp", body: ["email":pending.email,"create_user":false])
+                    default: throw AuthFailure("Request an email code first.")
+                    }
+                    guard epoch == self.authEpoch else { return }
+                    pending.requestedAt = Date()
+                    self.challenge = pending
+                    self.authReply(["event":pending.kind == "recovery" ? "recovery" : "verify", "email":pending.email, "resent":true, "retryAfterSeconds":60]); return
                 } else if action == "verify" || action == "recovery" {
                     guard let pending = self.challenge, pending.email == email,
                           (action == "recovery") == (pending.kind == "recovery"),
@@ -473,7 +509,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let d = UserDefaults.standard
         let name = d.string(forKey:key + ".name") ?? session.name
         let photo = d.data(forKey:key + ".photo").map { "data:image/jpeg;base64," + $0.base64EncodedString() } ?? ""
-        return ["id":session.id,"email":session.email,"name":name,"photo":photo,"pendingEmail":pendingEmail ?? ""]
+        return ["id":session.id,"email":session.email,"name":name,"photo":photo,"pendingEmail":pendingEmail ?? "", "provider":session.provider, "legacyBackupAvailable":legacyRecords() != nil]
     }
     private func emitProfile(_ session: AccountSession, message: String = "") {
         guard activeSession?.id == session.id else { return }
@@ -575,6 +611,47 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             } catch let failure as AuthFailure {
                 if self.authEpoch == epoch { self.authReply(["event":"profileError","message":failure.message]) }
             } catch { if self.authEpoch == epoch { self.authReply(["event":"profileError","message":"Could not reach the account service. Please try again."]) } }
+        }
+    }
+    private func legacyRecords() -> String? {
+        UserDefaults.standard.string(forKey: recordsKey) ?? UserDefaults.standard.string(forKey: "fashabmu.local.records.v1")
+    }
+    private func composeSupport(subject: String, body: String) {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "mohammedshanooj03@gmail.com"
+        components.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
+        guard let url = components.url else { return }
+        UIApplication.shared.open(url) { success in
+            if !success { self.alert("Mail unavailable", "Open your preferred mail app and message mohammedshanooj03@gmail.com.") }
+        }
+    }
+    private func settingsAction(_ body: [String: Any]) {
+        guard let session = activeSession, let action = body["action"] as? String else { return }
+        switch action {
+        case "feedback":
+            let category = body["category"] as? String ?? ""
+            let message = (body["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let reply = (body["reply"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard ["Feature", "Bug", "Other", "Review"].contains(category), !message.isEmpty, message.count <= 4000, reply.count <= 254 else { return }
+            composeSupport(subject: "Shanuuu’s – " + category, body: message + (reply.isEmpty ? "" : "\n\nReply email: " + reply))
+        case "deleteRequest":
+            composeSupport(subject: "Shanuuu’s – Account deletion request", body: "Please delete my account.\nAccount email: " + session.email + "\nMember ID: " + session.id + "\nI understand support will verify my identity before deletion.")
+        case "accountExport":
+            let records = scopedRecordsKey.flatMap { UserDefaults.standard.string(forKey: $0) } ?? "{}"
+            let saved = records.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? [:]
+            let object: [String: Any] = ["account": accountProfile(session), "subscriptions": saved, "previewStart": UserDefaults.standard.double(forKey: scopedTrialKey)]
+            if let bytes = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]), let contents = String(data: bytes, encoding: .utf8) {
+                shareFile(["name":"shanuuu-account-data.json","content":contents])
+            }
+        case "legacyBackup":
+            if let legacy = legacyRecords() { shareFile(["name":"shanuuu-previous-device-backup.json","content":legacy]) }
+        case "invite":
+            let share = UIActivityViewController(activityItems: ["Track renewals, prepaid plans and trials with Shanuuu’s Subscription Tracker. Ask the app owner for the private installation link."], applicationActivities: nil)
+            share.popoverPresentationController?.sourceView = view
+            share.popoverPresentationController?.sourceRect = CGRect(x:view.bounds.midX,y:view.bounds.midY,width:1,height:1)
+            present(share, animated: true)
+        default: break
         }
     }
     private func contactSupport(_ type: String) {
@@ -700,6 +777,22 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 let line = "\(shortName) — \(shortKind)\(pricePart)"
                 if grouped[key] == nil { grouped[key] = (time, []) }
                 grouped[key]?.1.append(line)
+            }
+            if self.activeSession != nil {
+                let start = UserDefaults.standard.double(forKey: self.scopedTrialKey)
+                let previewReminder = Date(timeIntervalSince1970: start / 1000 + 28 * 86400)
+                if start > 0, previewReminder > now {
+                    let content = UNMutableNotificationContent()
+                    content.title = "PRO preview ends in two days"
+                    content.body = "Your Free plan stays active. You will not be charged."
+                    content.sound = .default
+                    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, previewReminder.timeIntervalSinceNow), repeats: false)
+                    try? await center.add(UNNotificationRequest(identifier: "shanuuu-pro-preview", content: content, trigger: trigger))
+                    if Task.isCancelled || generation != self.reminderGeneration {
+                        if self.activeSession == nil { center.removePendingNotificationRequests(withIdentifiers: ["shanuuu-pro-preview"]) }
+                        return
+                    }
+                }
             }
             let existing = await center.pendingNotificationRequests()
             guard !Task.isCancelled, generation == self.reminderGeneration else { return }

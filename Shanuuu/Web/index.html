@@ -31,10 +31,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:manipulation;
 .profile-header{display:flex;align-items:center;gap:16px;padding-bottom:15px}.profile-avatar{flex:none;width:64px;height:64px;border-radius:50%;background:#eee7fe;color:#6332b5;display:grid;place-items:center;font-size:24px;font-weight:800;overflow:hidden}.profile-avatar.large{width:88px;height:88px;font-size:32px}.profile-avatar img{width:100%;height:100%;object-fit:cover}.profile-copy{min-width:0}.profile-copy h3{font-size:20px;margin:0 0 5px}.profile-copy p{font-size:13px;overflow-wrap:anywhere;color:var(--muted)}.profile-verified{display:inline-block;margin-top:7px;color:#34745b;font-size:11px;font-weight:720}.profile-actions{display:flex;flex-wrap:wrap;gap:8px}.profile-actions button{flex:1}.profile-edit-top{display:flex;align-items:center;gap:16px;margin:12px 0 20px}.profile-email-box{margin:22px 0;padding:16px;border-radius:16px;background:var(--soft,#f4f6f3);display:grid;gap:10px}.profile-email-box h3{margin:0}.profile-email-box p{overflow-wrap:anywhere}#profileMessage{color:#9f3227;line-height:1.4}
 </style>
 <link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="v2.css">
 </head>
 <body class="auth-open">
-<section id="authLaunch" aria-label="Restoring session" class="launch-screen"><div><img src="icon-512.png" alt="" class="auth-logo"><div class="auth-brand">Shanuuu’s</div><div class="auth-subtitle">SUBSCRIPTION TRACKER</div><div id="launchSpinner" class="launch-spinner" aria-hidden="true"></div><p id="launchMessage" role="status">Restoring your account…</p><div id="launchActions" class="launch-actions" hidden><button type="button" class="auth-submit" id="launchRetry">Try again</button><button type="button" class="auth-link" id="launchGuest">Continue on device</button><button type="button" class="auth-link" id="launchSignIn">Use another account</button></div></div></section>
+<section id="authLaunch" aria-label="Restoring session" class="launch-screen"><div><img src="icon-512.png" alt="" class="auth-logo"><div class="auth-brand">Shanuuu’s</div><div class="auth-subtitle">SUBSCRIPTION TRACKER</div><div id="launchSpinner" class="launch-spinner" aria-hidden="true"></div><p id="launchMessage" role="status">Restoring your account…</p><div id="launchActions" class="launch-actions" hidden><button type="button" class="auth-submit" id="launchRetry">Try again</button><button type="button" class="auth-link" id="launchSignIn">Use another account</button></div></div></section>
 <section id="authScreen" class="hidden" aria-label="Account access"><div class="auth-card">
+<button type="button" class="auth-back" id="authBack" aria-label="Back to Log In" hidden><span aria-hidden="true">←</span> Back to Log In</button>
 <img class="auth-logo" src="icon-512.png" alt="Shanuuu’s logo"><div class="auth-brand">Shanuuu’s</div><div class="auth-subtitle">SUBSCRIPTION TRACKER</div>
 <h1 class="auth-heading" id="authHeading">Welcome back</h1><p class="auth-description" id="authDescription">Track, manage and optimise all your subscriptions in one place.</p>
 <div class="auth-segment" id="authTabs"><button type="button" id="authLoginTab" class="selected">Log In</button><button type="button" id="authSignupTab">Sign Up</button></div>
@@ -46,9 +48,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:manipulation;
 <label class="auth-field" id="authCodeField" hidden><span aria-hidden="true">#</span><input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Email verification code" aria-label="Verification code"></label>
 </div><div id="authOptions" class="auth-options"><label class="auth-check"><input type="checkbox" id="authRemember" checked>Remember me</label><button type="button" class="auth-link" id="authForgot">Forgot Password?</button></div>
 <div id="authMessage" class="auth-message" aria-live="polite" hidden></div><button id="authSubmit" class="auth-submit" type="submit" disabled>Log In →</button>
+<div id="authResendPanel" class="auth-resend" hidden><button type="button" class="auth-link" id="authResend" disabled>Request a new code</button><p>Check your inbox and junk folder before trying again.</p></div>
 </form>
-<div id="authSocial"><div class="auth-divider">or continue with</div><div class="auth-providers"><button class="auth-provider" type="button" id="authGitHub" disabled>GitHub</button><button class="auth-provider" type="button" id="authGoogle" disabled>Google</button><button class="auth-provider" type="button" id="authEmailOtp">Email</button></div></div>
-<button class="auth-link auth-guest" id="authBack" hidden>Back to Log In</button><button class="auth-link auth-guest" id="authGuest" hidden>Continue with on-device tracker</button>
+<div id="authSocial"><div class="auth-divider">or continue with</div><div class="auth-providers"><button class="auth-provider" type="button" id="authEmailOtp">Email</button><button class="auth-provider" type="button" id="authGoogle" disabled>Google</button><button class="auth-provider" type="button" id="authGitHub" disabled>GitHub</button></div></div>
 <p class="auth-legal">Review our <button class="auth-link" id="authTerms">Terms information</button> and <button class="auth-link" id="authPrivacy">Privacy information</button>.</p>
 </div></section>
 <div id="trackerRoot" hidden inert>
@@ -70,4 +72,5 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:manipulation;
 <script src="brand-extra.js"></script>
 <script src="features.js"></script>
 <script src="app.js"></script>
+<script src="v2.js"></script>
 </body></html>

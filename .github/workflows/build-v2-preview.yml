@@ -1,0 +1,38 @@
+name: Compile V2.0 private test IPA
+on:
+  push:
+    branches: ["v2.0-test-build"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.repository.private == true && github.ref == 'refs/heads/v2.0-test-build'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run draft source tests
+        run: |
+          node tests/auth.test.js
+          node tests/settings-v2.test.js
+          node tests/renewals.test.js
+      - name: Build device IPA with Xcode
+        id: compile
+        run: |
+          xcodebuild -version
+          bash build-ipa.sh
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/device/Shanuuu.app/Info.plist)" = "2.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/device/Shanuuu.app/Info.plist)" = "10"
+          (cd build && shasum -a 256 Shanuuu_Subscription_Tracker_v2.0.ipa > Shanuuu_Subscription_Tracker_v2.0.ipa.sha256)
+      - name: Upload private build artifact only
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shanuuu-Subscription-Tracker-v2.0-IPA
+          path: |
+            build/Shanuuu_Subscription_Tracker_v2.0.ipa
+            build/Shanuuu_Subscription_Tracker_v2.0.ipa.sha256
+          retention-days: 7
+          if-no-files-found: error
