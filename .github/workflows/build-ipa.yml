@@ -31,6 +31,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/shanuuu-color" --ignore-scripts --no-audit --no-fund --fetch-retries=0 @iconify-json/logos@1.2.21 || true
           python3 scripts/fetch-app-artwork.py
           node scripts/expand-brand-icons.js "$RUNNER_TEMP/shanuuu-logos/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-legacy/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-color/node_modules/@iconify-json/logos/icons.json"
+          python3 scripts/fetch-official-icons.py
+          node scripts/expand-brand-icons.js "$RUNNER_TEMP/shanuuu-logos/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-legacy/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-color/node_modules/@iconify-json/logos/icons.json"
       - name: Check public authentication provider settings
         run: |
           python3 scripts/check-auth-settings.py

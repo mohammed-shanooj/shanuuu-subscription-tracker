@@ -7,6 +7,7 @@ import UserNotifications
 import AuthenticationServices
 import CryptoKit
 import Security
+import ImageIO
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -137,6 +138,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let refresh: String
         let id: String
         let email: String
+        let name: String
+        let avatarURL: String
     }
     private lazy var authConfig: AuthConfig? = {
         guard let path = Bundle.main.url(forResource: "auth-config", withExtension: "json", subdirectory: "Web"),
@@ -148,6 +151,10 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private var emailAutoConfirm = false
     private var providerSettingsKnown = false
     private var activeSession: AccountSession?
+    private var rememberAccount = false
+    private var profilePickerID: String?
+    private var profileBusy = false
+    private var pendingEmail: String?
     private var recoverySession: AccountSession?
     private var guestActive = false
     private var authBusy = false
@@ -192,7 +199,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         result["configured"] = authConfig?.base != nil
         result["emailReady"] = providerSettings["email"] ?? true
         result["googleEnabled"] = providerSettings["google"] == true
-        result["appleEnabled"] = providerSettings["apple"] == true
+        result["githubEnabled"] = providerSettings["github"] == true
         result["providerSettingsKnown"] = providerSettingsKnown
         result["signupsDisabled"] = signupsDisabled
         web.callAsyncJavaScript("window.receiveTrackerAuth(result);", arguments: ["result": result], in: nil, in: .page, completionHandler: nil)
@@ -224,6 +231,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             case "email_provider_disabled", "signup_disabled": message = "Registration is not enabled on the account service. Please contact support."
             case "user_already_exists", "email_exists": message = "If you already have an account, log in or recover your password."
             case "provider_disabled": message = "This sign-in provider is not enabled yet."
+            case "unexpected_failure" where ["signup","recover","otp","user"].contains(path) && http.statusCode >= 500: message = "The email service could not send the verification message. Please try later or contact support. Your password is not the cause of this server error."
             default: message = http.statusCode == 429 ? "Too many requests. Try again later." : "Authentication was unsuccessful. Check your details or try again."
             }
             throw AuthFailure(message, http.statusCode)
@@ -252,18 +260,25 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
               let confirmed = identity["email_confirmed_at"] as? String, !confirmed.isEmpty else {
             throw AuthFailure("The account could not be verified.")
         }
-        return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email)
+        let meta = identity["user_metadata"] as? [String: Any] ?? [:]
+        let name = ([meta["full_name"], meta["name"], meta["user_name"], meta["preferred_username"]].compactMap { $0 as? String }.first { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } ?? "").prefix(100)
+        let photo = ([meta["avatar_url"], meta["picture"]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? "")
+        return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email, name: String(name), avatarURL: photo)
     }
     private func enterAccount(_ session: AccountSession, remember: Bool) {
         guestActive = false
         activeSession = session
+        rememberAccount = remember
+        pendingEmail = UserDefaults.standard.string(forKey: profileKey(session.id) + ".pendingEmail")
+        if pendingEmail?.caseInsensitiveCompare(session.email) == .orderedSame { pendingEmail = nil; UserDefaults.standard.removeObject(forKey:profileKey(session.id) + ".pendingEmail") }
         challenge = nil
         recoverySession = nil
         let saved = writeRefreshToken(remember ? session.refresh : nil)
         let records = scopedRecordsKey.flatMap { UserDefaults.standard.string(forKey: $0) } ?? "null"
-        authReply(["event": "session", "user": ["id": session.id, "email": session.email],
+        authReply(["event": "session", "user": accountProfile(session),
                    "records": records, "trialStart": UserDefaults.standard.double(forKey: scopedTrialKey),
                    "rememberSaved": saved])
+        Task { @MainActor in await self.loadProviderAvatar(session) }
     }
     private func enterGuest() {
         authEpoch += 1
@@ -273,6 +288,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         oauthSession?.cancel()
         oauthSession = nil
         activeSession = nil
+        pendingEmail = nil
+        rememberAccount = false
         guestActive = true
         let records = UserDefaults.standard.string(forKey: recordsKey) ??
             UserDefaults.standard.string(forKey: "fashabmu.local.records.v1") ?? "null"
@@ -282,6 +299,10 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private func clearAccount() {
         authEpoch += 1
         activeSession = nil
+        rememberAccount = false
+        pendingEmail = nil
+        profileBusy = false
+        profilePickerID = nil
         recoverySession = nil
         challenge = nil
         guestActive = false
@@ -295,6 +316,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     private func authAction(_ body: [String: Any]) {
         guard let action = body["action"] as? String else { return }
+        if action.hasPrefix("profile") { handleProfileAction(action, body: body); return }
         if action == "guest" { enterGuest(); return }
         if action == "cancel" { authEpoch += 1; challenge = nil; recoverySession = nil; oauthSession?.cancel(); oauthSession = nil; authBusy = false; return }
         if action == "logout" {
@@ -309,7 +331,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let password = body["password"] as? String ?? ""
         let code = body["code"] as? String ?? ""
         let remember = body["remember"] as? Bool ?? true
-        guard authConfig?.base != nil else { authReply(["message":"Online accounts are not connected yet."]); return }
+        guard authConfig?.base != nil else { authReply(["event":action == "status" ? "signedOut" : "error","message":"Online accounts are not connected yet."]); return }
         authBusy = true
         let epoch = authEpoch
         Task { @MainActor in
@@ -317,22 +339,23 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             do {
                 if action == "status" {
                     self.guestActive = false
-                    // Public provider settings are live, but cannot prove SMTP delivery.
-                    try? await self.loadProviderSettings()
-                    guard epoch == self.authEpoch else { return }
+                    // The launch cover remains visible while restoring the verified session.
+                    // Do not delay an existing session with a redundant provider lookup.
                     if let token = self.readRefreshToken() {
                         let payload = try await self.authCall("token?grant_type=refresh_token", body: ["refresh_token": token])
+                        guard epoch == self.authEpoch else { return }
+                        if let rotated = payload["refresh_token"] as? String { _ = self.writeRefreshToken(rotated) }
                         let session = try await self.validateSession(payload)
                         guard epoch == self.authEpoch else { return }
                         self.enterAccount(session, remember: true)
-                    } else { self.authReply(["message": ""]) }
+                    } else { self.authReply(["event":"signedOut"]) }
                     return
                 }
                 if action == "oauth" {
-                    guard let provider = body["provider"] as? String, ["apple","google"].contains(provider) else { throw AuthFailure("Unknown sign-in provider.") }
+                    guard let provider = body["provider"] as? String, ["github","google"].contains(provider) else { throw AuthFailure("Unknown sign-in provider.") }
                     try await self.loadProviderSettings()
                     guard epoch == self.authEpoch else { return }
-                    guard self.providerSettings[provider] == true else { throw AuthFailure("\(provider == "apple" ? "Apple" : "Google") sign-in is not enabled on the account service yet. Email sign-in and the on-device tracker remain available.") }
+                    guard self.providerSettings[provider] == true else { throw AuthFailure("\(provider == "github" ? "GitHub" : "Google") sign-in is not enabled on the account service yet. Email sign-in and the on-device tracker remain available.") }
                     self.startOAuth(provider: provider, remember: remember)
                     return
                 }
@@ -390,11 +413,13 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 self.enterAccount(session, remember: remember)
             } catch let failure as AuthFailure {
                 guard epoch == self.authEpoch else { return }
-                if action == "status", [400,401,403].contains(failure.status) { self.writeRefreshToken(nil) }
-                self.authReply(["message":failure.message])
+                if action == "status" {
+                    if [400,401,403].contains(failure.status) { self.writeRefreshToken(nil); self.authReply(["event":"signedOut","message":"Your session expired. Please sign in again."]) }
+                    else { self.authReply(["event":"restoreFailed","message":"Could not restore your session. Please retry when connected."]) }
+                } else { self.authReply(["message":failure.message]) }
             } catch {
                 guard epoch == self.authEpoch else { return }
-                self.authReply(["message":"Could not reach the account service. Check your internet connection."])
+                self.authReply(["event": action == "status" ? "restoreFailed" : "error", "message":"Could not reach the account service. Check your internet connection."])
             }
         }
     }
@@ -403,7 +428,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     private func startOAuth(provider: String, remember: Bool) {
         guard let config = authConfig, let base = config.base,
-              ["apple","google"].contains(provider), providerSettings[provider] == true else {
+              ["github","google"].contains(provider), providerSettings[provider] == true else {
             authReply(["message":"This provider is not connected yet."]); return
         }
         var random = [UInt8](repeating:0,count:32)
@@ -414,6 +439,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let hash = base64URL(Data(SHA256.hash(data:Data(verifier.utf8))))
         guard var components = URLComponents(url:base.appendingPathComponent("auth/v1/authorize"),resolvingAgainstBaseURL:false) else { authReply(["message":"Unable to open provider sign-in."]); return }
         components.queryItems = [URLQueryItem(name:"provider",value:provider),URLQueryItem(name:"redirect_to",value:"shanuuu-auth://callback"),URLQueryItem(name:"code_challenge",value:hash),URLQueryItem(name:"code_challenge_method",value:"s256")]
+        if provider == "github" { components.queryItems?.append(URLQueryItem(name:"scopes",value:"read:user user:email")) }
         guard let url = components.url else { authReply(["message":"Unable to open provider sign-in."]); return }
         authBusy = true
         let epoch = authEpoch
@@ -438,6 +464,118 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         return view.window ?? ASPresentationAnchor()
+    }
+    // Profile fields are presentation data, never authorization claims.
+    // Photos and display-name overrides are stored privately per verified account on this device.
+    private func profileKey(_ id: String) -> String { "shanuuu.profile.v1." + id }
+    private func accountProfile(_ session: AccountSession) -> [String: Any] {
+        let key = profileKey(session.id)
+        let d = UserDefaults.standard
+        let name = d.string(forKey:key + ".name") ?? session.name
+        let photo = d.data(forKey:key + ".photo").map { "data:image/jpeg;base64," + $0.base64EncodedString() } ?? ""
+        return ["id":session.id,"email":session.email,"name":name,"photo":photo,"pendingEmail":pendingEmail ?? ""]
+    }
+    private func emitProfile(_ session: AccountSession, message: String = "") {
+        guard activeSession?.id == session.id else { return }
+        authReply(["event":"profile","user":accountProfile(session),"message":message])
+    }
+    private func jpegAvatar(_ image: UIImage) -> Data? {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let side: CGFloat = 240
+        let scale = max(side/image.size.width,side/image.size.height)
+        let size = CGSize(width:image.size.width*scale,height:image.size.height*scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = true
+        let output = UIGraphicsImageRenderer(size:CGSize(width:side,height:side),format:format).image { context in
+            context.cgContext.setFillColor(UIColor.white.cgColor); context.cgContext.fill(CGRect(x:0,y:0,width:side,height:side))
+            image.draw(in:CGRect(x:(side-size.width)/2,y:(side-size.height)/2,width:size.width,height:size.height))
+        }
+        return output.jpegData(compressionQuality:0.78)
+    }
+    private func trustedAvatarURL(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host?.lowercased(), url.user == nil, url.password == nil else { return false }
+        return host == "avatars.githubusercontent.com" || host == "googleusercontent.com" || host.hasSuffix(".googleusercontent.com")
+    }
+    private func loadProviderAvatar(_ session: AccountSession) async {
+        let key = profileKey(session.id)
+        let d = UserDefaults.standard
+        guard d.data(forKey:key + ".photo") == nil, !d.bool(forKey:key + ".customPhoto"),
+              let url = URL(string:session.avatarURL),trustedAvatarURL(url) else { return }
+        do {
+            let (bytes,response) = try await URLSession.shared.data(from:url)
+            guard activeSession?.id == session.id, let http = response as? HTTPURLResponse,(200..<300).contains(http.statusCode),
+                  let final = http.url,trustedAvatarURL(final),bytes.count < 4_000_000,!d.bool(forKey:key + ".customPhoto"),
+                  let image = UIImage(data:bytes),let jpeg = jpegAvatar(image) else { return }
+            d.set(jpeg,forKey:key + ".photo"); emitProfile(session)
+        } catch { /* initials are an honest fallback */ }
+    }
+    private func chooseProfilePhoto(_ id: String) {
+        guard activeSession?.id == id else { return }
+        profilePickerID = id
+        var config = PHPickerConfiguration(photoLibrary:.shared())
+        config.selectionLimit = 1; config.filter = .images
+        let picker = PHPickerViewController(configuration:config)
+        picker.delegate = self
+        present(picker,animated:true)
+    }
+    private func refreshVerifiedAccount(_ id: String, epoch: Int) async throws -> AccountSession {
+        guard let old = activeSession,old.id == id else { throw AuthFailure("Sign in first.") }
+        let payload = try await authCall("token?grant_type=refresh_token",body:["refresh_token":old.refresh])
+        guard authEpoch == epoch, activeSession?.id == id else { throw AuthFailure("Account changed. Try again.") }
+        if rememberAccount, let rotated = payload["refresh_token"] as? String { _ = writeRefreshToken(rotated) }
+        let session = try await validateSession(payload)
+        guard authEpoch == epoch, activeSession?.id == id, session.id == id else { throw AuthFailure("Account changed. Try again.") }
+        activeSession = session
+        if rememberAccount { _ = writeRefreshToken(session.refresh) }
+        return session
+    }
+    private func handleProfileAction(_ action: String, body: [String: Any]) {
+        guard let session = activeSession else { authReply(["event":"profileError","message":"Sign in to manage your account."]);return }
+        let key = profileKey(session.id), d = UserDefaults.standard
+        if action == "profileName" {
+            let name = String((body["name"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines).prefix(100))
+            d.set(name,forKey:key + ".name");emitProfile(session,message:"Name saved.");return
+        }
+        if action == "profilePhoto" { chooseProfilePhoto(session.id);return }
+        if action == "profileRemovePhoto" {
+            d.removeObject(forKey:key + ".photo");d.set(true,forKey:key + ".customPhoto");emitProfile(session,message:"Photo removed.");return
+        }
+        guard !profileBusy else { authReply(["event":"profileError","message":"Please wait for the current request."]);return }
+        let email = (body["email"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+        let code = body["code"] as? String ?? ""
+        let epoch = authEpoch
+        profileBusy = true
+        Task { @MainActor in
+            defer { if self.authEpoch == epoch { self.profileBusy = false } }
+            do {
+                if action == "profileEmailStart" {
+                    guard !email.isEmpty,email.count <= 254,email.contains("@"),email.caseInsensitiveCompare(session.email) != .orderedSame else { throw AuthFailure("Enter a different valid email address.") }
+                    let fresh = try await self.refreshVerifiedAccount(session.id,epoch:epoch)
+                    _ = try await self.authCall("user",method:"PUT",body:["email":email],token:fresh.access)
+                    guard self.authEpoch == epoch,self.activeSession?.id == session.id else { return }
+                    self.pendingEmail = email;d.set(email,forKey:key + ".pendingEmail")
+                    self.emitProfile(fresh,message:"Check both your current and new email inboxes for confirmation codes.")
+                } else if action == "profileEmailVerify" {
+                    guard let pending = self.pendingEmail,
+                          email.caseInsensitiveCompare(session.email) == .orderedSame || email.caseInsensitiveCompare(pending) == .orderedSame,
+                          (6...10).contains(code.count),code.unicodeScalars.allSatisfy({(48...57).contains($0.value)}) else { throw AuthFailure("Choose the address that received your email-change code.") }
+                    let result = try await self.authCall("verify",body:["email":email,"token":code,"type":"email_change"])
+                    guard self.authEpoch == epoch,self.activeSession?.id == session.id else { return }
+                    if result["access_token"] != nil {
+                        let updated = try await self.validateSession(result)
+                        guard self.authEpoch == epoch,self.activeSession?.id == session.id,updated.id == session.id else { throw AuthFailure("The email-change code did not match this account.") }
+                        self.activeSession = updated
+                        if self.rememberAccount { _ = self.writeRefreshToken(updated.refresh) }
+                        if updated.email.caseInsensitiveCompare(pending) == .orderedSame {
+                            self.pendingEmail = nil;d.removeObject(forKey:key + ".pendingEmail")
+                            self.emitProfile(updated,message:"Verified email updated.")
+                        } else { self.emitProfile(updated,message:"Confirm the other email address to finish the change.") }
+                    } else { self.emitProfile(session,message:"Code accepted. Confirm the other email address if required.") }
+                } else { throw AuthFailure("Unknown profile action.") }
+            } catch let failure as AuthFailure {
+                if self.authEpoch == epoch { self.authReply(["event":"profileError","message":failure.message]) }
+            } catch { if self.authEpoch == epoch { self.authReply(["event":"profileError","message":"Could not reach the account service. Please try again."]) } }
+        }
     }
     private func contactSupport(_ type: String) {
         let feedback = type == "feedback"
@@ -617,6 +755,21 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
+        if let id = profilePickerID {
+            profilePickerID = nil
+            guard let result = results.first, result.itemProvider.canLoadObject(ofClass:UIImage.self) else { return }
+            result.itemProvider.loadObject(ofClass:UIImage.self) { [weak self] object,_ in
+                guard let image = object as? UIImage else { return }
+                DispatchQueue.main.async {
+                    guard let self = self,let session = self.activeSession,session.id == id,let jpeg = self.jpegAvatar(image) else { return }
+                    let key = self.profileKey(id)
+                    UserDefaults.standard.set(jpeg,forKey:key + ".photo")
+                    UserDefaults.standard.set(true,forKey:key + ".customPhoto")
+                    self.emitProfile(session,message:"Profile picture updated.")
+                }
+            }
+            return
+        }
         guard !results.isEmpty else { return }
         let group = DispatchGroup()
         let lock = NSLock()

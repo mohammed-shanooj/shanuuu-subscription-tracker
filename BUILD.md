@@ -38,3 +38,9 @@ Public auth settings are now fetched live at app startup and on OAuth selection;
 - Google: create a Web application OAuth client in Google Auth Platform and enter credentials only in Supabase provider settings.
 - Apple: enroll in the Apple Developer Program if needed, register a Sign in with Apple App ID / Services ID, configure callback and enter the generated secret in Supabase. Rotate Apple client secret before expiry.
 - CI checks only the public provider flags without sending email. Test real signup and delivery to a customer outside the Supabase organization, then OTP recovery, password login, Google and Apple on an iPhone. Never claim that a successful build proves authentication delivery.
+
+## Version 1.4 preview
+- GitHub replaces Apple on the login screen. Create a GitHub OAuth App at https://github.com/settings/applications/new; callback: https://oompbwhxbebfbweaczcg.supabase.co/auth/v1/callback. Enter its client ID and secret only into Supabase Authentication > Sign In / Providers > GitHub. Keep the private source repository private. The existing shanuuu-auth://callback allowlist entry is still required.
+- Sign-up returned SMTP 535 Authentication failed. Resolve the SMTP credentials and authorized sending configuration at the provider, then verify signup and recovery; never disable email confirmation as a workaround.
+- Startup checks the remembered Keychain session before showing the login form. Name and avatar are read from verified identity metadata and locally editable per account. Changing login email uses Supabase email-change confirmation; include {{ .Token }} in the Change Email Address email template. Name/photo overrides and subscriptions remain local to the device.
+- Additional icons are downloaded during CI from mapped official website domains when available; exact asset source URLs are recorded in site-artwork-sources.json. Icon availability is not universal; unmatched or blocked sites retain initials.
