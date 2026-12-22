@@ -28,8 +28,27 @@
 .forecast-panel .tiny{line-height:1.5}.forecast-month{border-bottom:1px solid var(--line);padding:5px 0}.forecast-month:last-child{border:0}.forecast-month summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;padding:13px 0;font-weight:700;list-style:none}.forecast-month summary::before{content:"›";font-size:20px;color:var(--accent)}.forecast-month[open] summary::before{transform:rotate(90deg)}.forecast-month summary small{font-size:12px;color:var(--muted);margin-left:auto;font-weight:500}.forecast-row{display:grid;grid-template-columns:82px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:10px 0;border-top:1px solid var(--line)}.forecast-row small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.forecast-row b{overflow-wrap:anywhere}.no-dates{padding:4px 0 12px}.service-picker{border:1px solid var(--line);background:#f5f7f4;border-radius:16px;padding:12px}.service-picker h3{font-size:15px;margin-bottom:8px}.service-search{width:100%;min-height:42px;background:white;border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;font-size:16px}.service-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:235px;overflow-y:auto;overscroll-behavior:contain}.service-option{display:flex;align-items:center;text-align:left;gap:7px;background:white;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:7px;font-size:12px;font-weight:650;overflow-wrap:anywhere}.service-option .logo{width:31px;height:31px;flex-basis:31px;border-radius:9px;font-size:12px}.logo svg{width:64%;height:64%;fill:currentColor}.service-option.chosen{border:2px solid #75a86f;background:#edf5e8}.catalog-note{font-size:12px;color:var(--muted);margin:7px 0 0}
 html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%}.pro-top{background:linear-gradient(130deg,#6a39d8,#167de0);color:white;box-shadow:0 3px 10px #6a39d820}.pro-top:hover{background:#5d3cd0}.free-chip{display:inline-block;font-weight:700;color:#2c633c;font-size:12px}.plan-type-note{font-size:12px;color:var(--muted);line-height:1.4}.pill.manual{background:#fff1dc;color:#83570a}.pill.lifetime{background:#ede5fc;color:#6a40a4}.pill.complimentary{background:#e1f3e6;color:#24653d}.service-count{font-size:12px;color:var(--muted);margin:0 0 8px}.more-services{grid-column:1/-1;min-height:42px;color:var(--accent);font-weight:700}.settings-notification-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.settings-notification-actions .secondary{font-size:13px}.fixed-spend{border:1px solid var(--line);background:var(--paper);border-radius:17px;padding:15px;margin:0 0 16px}.fixed-spend strong{display:block;font-size:23px;margin:6px 0}.fixed-spend p{font-size:13px;color:var(--muted);line-height:1.45}
 </style>
+<link rel="stylesheet" href="auth.css">
 </head>
-<body>
+<body class="auth-open">
+<section id="authScreen" aria-label="Account access"><div class="auth-card">
+<img class="auth-logo" src="icon-512.png" alt="Shanuuu’s logo"><div class="auth-brand">Shanuuu’s</div><div class="auth-subtitle">SUBSCRIPTION TRACKER</div>
+<h1 class="auth-heading" id="authHeading">Welcome back</h1><p class="auth-description" id="authDescription">Track, manage and optimise all your subscriptions in one place.</p>
+<div class="auth-segment" id="authTabs"><button type="button" id="authLoginTab" class="selected">Log In</button><button type="button" id="authSignupTab">Sign Up</button></div>
+<form id="authForm">
+<div class="auth-fields">
+<label class="auth-field" id="authEmailField"><span aria-hidden="true">✉</span><input id="authEmail" type="email" placeholder="Email address" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Email address" required></label>
+<label class="auth-field" id="authPasswordField"><span aria-hidden="true">♙</span><input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button type="button" id="authShow">Show</button></label>
+<label class="auth-field" id="authConfirmField" hidden><span aria-hidden="true">♙</span><input id="authConfirm" type="password" placeholder="Confirm password" autocomplete="new-password" aria-label="Confirm password"></label>
+<label class="auth-field" id="authCodeField" hidden><span aria-hidden="true">#</span><input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Email verification code" aria-label="Verification code"></label>
+</div><div id="authOptions" class="auth-options"><label class="auth-check"><input type="checkbox" id="authRemember" checked>Remember me</label><button type="button" class="auth-link" id="authForgot">Forgot Password?</button></div>
+<div id="authMessage" class="auth-message" aria-live="polite" hidden></div><button id="authSubmit" class="auth-submit" type="submit" disabled>Log In →</button>
+</form>
+<div id="authSocial"><div class="auth-divider">or continue with</div><div class="auth-providers"><button class="auth-provider" type="button" id="authApple" disabled>Apple</button><button class="auth-provider" type="button" id="authGoogle" disabled>Google</button><button class="auth-provider" type="button" id="authEmailOtp">Email</button></div></div>
+<button class="auth-link auth-guest" id="authBack" hidden>Back to Log In</button><button class="auth-link auth-guest" id="authGuest" hidden>Continue with on-device tracker</button>
+<p class="auth-legal">Review our <button class="auth-link" id="authTerms">Terms information</button> and <button class="auth-link" id="authPrivacy">Privacy information</button>.</p>
+</div></section>
+<div id="trackerRoot" hidden inert>
 <main class="shell">
 <header class="header"><div class="brand"><img class="mark photo-mark" src="icon-192.png" alt=""><span class="brand-name"><span>Shanuuu’s</span><small>Subscription Tracker</small></span></div><div class="header-right"><span class="tiny">Private &amp; personal</span><button class="primary pro-top" id="proTop" data-membership>✦ Try PRO</button></div></header>
 <nav class="tabs" aria-label="Main navigation" id="desktopNav"></nav>
@@ -41,8 +60,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:manipulation;
 <div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-label="Subscription details"><div class="sheet" id="sheet"></div></div>
 <div class="toast hidden" role="status" id="toast"></div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+</div>
+<script src="auth.js"></script>
 <script src="importer.js"></script>
 <script src="catalog.js"></script>
+<script src="brand-extra.js"></script>
 <script src="features.js"></script>
 <script src="app.js"></script>
 </body></html>

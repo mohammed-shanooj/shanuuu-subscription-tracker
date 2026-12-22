@@ -4,6 +4,9 @@ import PhotosUI
 import Vision
 import UniformTypeIdentifiers
 import UserNotifications
+import AuthenticationServices
+import CryptoKit
+import Security
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -24,7 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
     }
 }
 
-final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, PHPickerViewControllerDelegate {
+final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, PHPickerViewControllerDelegate, ASWebAuthenticationPresentationContextProviding {
     private var web: WKWebView!
     private let recordsKey = "shanuuu.local.records.v1"
     private let trialKey = "shanuuu.local.trialStart"
@@ -42,14 +45,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         configuration.websiteDataStore = .default()
         configuration.ignoresViewportScaleLimits = false
         let contentController = WKUserContentController()
-        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification"] { contentController.add(self, name: name) }
-        // Only the app's own previously stored records are injected.
-        let saved = UserDefaults.standard.string(forKey: recordsKey) ?? UserDefaults.standard.string(forKey: "fashabmu.local.records.v1") ?? "null"
-        let trialStart = UserDefaults.standard.double(forKey: trialKey)
-        contentController.addUserScript(WKUserScript(source: "window.__shanuuuTrialStart = \(trialStart);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        if let encoded = try? JSONEncoder().encode(saved), let literal = String(data: encoded, encoding: .utf8) {
-            contentController.addUserScript(WKUserScript(source: "window.__fashabmuInitialBackup = \(literal);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
+        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification", "trackerAuth", "contactSupport"] { contentController.add(self, name: name) }
         configuration.userContentController = contentController
         web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
@@ -80,18 +76,24 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         guard message.frameInfo.isMainFrame, message.webView === web,
               let url = web.url, url.isFileURL,
               url.lastPathComponent == "index.html" else { return }
+        if message.name == "trackerAuth" {
+            if let body = message.body as? [String: Any] { authAction(body) }
+            return
+        }
+        if message.name == "contactSupport" { contactSupport(message.body as? String ?? "support"); return }
+        guard canUseTracker else { return }
         switch message.name {
         case "savePlans":
             guard let value = message.body as? String, value.utf8.count < 15_000_000,
                   let bytes = value.data(using: .utf8), (try? JSONSerialization.jsonObject(with: bytes)) != nil else { return }
-            UserDefaults.standard.set(value, forKey: recordsKey)
+            if let key = scopedRecordsKey { UserDefaults.standard.set(value, forKey: key) }
         case "scanPhotos": chooseScreenshots()
         case "shareFile": shareFile(message.body)
         case "startTrial":
-            var start = UserDefaults.standard.double(forKey: trialKey)
+            var start = UserDefaults.standard.double(forKey: scopedTrialKey)
             if start == 0 {
                 start = Date().timeIntervalSince1970 * 1000
-                UserDefaults.standard.set(start, forKey: trialKey)
+                UserDefaults.standard.set(start, forKey: scopedTrialKey)
             }
             web.callAsyncJavaScript("window.receiveTrialStart(start);", arguments: ["start": start], in: nil, in: .page, completionHandler: nil)
         case "syncReminders":
@@ -110,6 +112,317 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     func refresh() {
         guard isViewLoaded, let web = web else { return }
         web.evaluateJavaScript("if (window.refreshTracker) window.refreshTracker();", completionHandler: nil)
+    }
+
+
+    // Only the native app talks to Supabase. The WebView never receives a session token.
+    private struct AuthConfig: Decodable {
+        let url: String
+        let publishableKey: String
+        let googleEnabled: Bool
+        let appleEnabled: Bool
+        let emailReady: Bool
+        var base: URL? {
+            guard let u = URL(string: url), u.scheme == "https",
+                  let h = u.host, h.hasSuffix(".supabase.co"),
+                  u.user == nil, u.password == nil, u.query == nil, u.fragment == nil,
+                  u.path.isEmpty || u.path == "/", publishableKey.hasPrefix("sb_publishable_") else { return nil }
+            return u
+        }
+    }
+    private struct AuthFailure: Error {
+        let message: String
+        let status: Int
+        init(_ message: String, _ status: Int = 0) { self.message = message; self.status = status }
+    }
+    private struct AccountSession {
+        let access: String
+        let refresh: String
+        let id: String
+        let email: String
+    }
+    private lazy var authConfig: AuthConfig? = {
+        guard let path = Bundle.main.url(forResource: "auth-config", withExtension: "json", subdirectory: "Web"),
+              let bytes = try? Data(contentsOf: path) else { return nil }
+        return try? JSONDecoder().decode(AuthConfig.self, from: bytes)
+    }()
+    private var activeSession: AccountSession?
+    private var recoverySession: AccountSession?
+    private var guestActive = false
+    private var authBusy = false
+    private var challenge: (email: String, kind: String, remember: Bool)?
+    private var oauthSession: ASWebAuthenticationSession?
+    private var authEpoch = 0
+    private let authHTTP = URLSession(configuration: .ephemeral)
+    private var canUseTracker: Bool { guestActive || activeSession != nil }
+    private var scopedRecordsKey: String? {
+        if let account = activeSession { return recordsKey + "." + account.id }
+        return guestActive ? recordsKey : nil
+    }
+    private var scopedTrialKey: String {
+        if let account = activeSession { return trialKey + "." + account.id }
+        return trialKey
+    }
+    private var authKeychainQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.shanuuu.subscriptiontracker.auth",
+         kSecAttrAccount as String: authConfig?.base?.host ?? "unconfigured"]
+    }
+    private func readRefreshToken() -> String? {
+        var query = authKeychainQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let bytes = item as? Data else { return nil }
+        return String(data: bytes, encoding: .utf8)
+    }
+    @discardableResult private func writeRefreshToken(_ value: String?) -> Bool {
+        let q = authKeychainQuery
+        SecItemDelete(q as CFDictionary)
+        guard let value = value else { return true }
+        var entry = q
+        entry[kSecValueData as String] = Data(value.utf8)
+        entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+    }
+    private func authReply(_ payload: [String: Any]) {
+        var result = payload
+        result["configured"] = authConfig?.base != nil
+        result["emailReady"] = authConfig?.emailReady == true
+        result["googleEnabled"] = authConfig?.googleEnabled == true
+        result["appleEnabled"] = authConfig?.appleEnabled == true
+        web.callAsyncJavaScript("window.receiveTrackerAuth(result);", arguments: ["result": result], in: nil, in: .page, completionHandler: nil)
+    }
+    private func authCall(_ path: String, method: String = "POST", body: [String: Any]? = nil, token: String? = nil) async throws -> [String: Any] {
+        guard let config = authConfig, let base = config.base,
+              let url = URL(string: "/auth/v1/" + path, relativeTo: base)?.absoluteURL,
+              url.host == base.host else { throw AuthFailure("Account setup is not available.") }
+        var request = URLRequest(url: url, timeoutInterval: 25)
+        request.httpMethod = method
+        request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let body = body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        let (bytes, response) = try await authHTTP.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AuthFailure("No response from account service.") }
+        let object = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] ?? [:]
+        guard (200..<300).contains(http.statusCode) else {
+            let code = object["error_code"] as? String ?? object["code"] as? String ?? ""
+            let message: String
+            switch code {
+            case "invalid_credentials": message = "Email or password is incorrect."
+            case "email_not_confirmed": message = "Confirm your email address before signing in."
+            case "otp_expired": message = "That code has expired or is incorrect. Request a new code."
+            case "weak_password": message = "Choose a stronger password."
+            case "email_address_not_authorized", "over_email_send_rate_limit", "over_request_rate_limit": message = "Email delivery is restricted or rate limited. Please try later or contact support."
+            case "provider_disabled": message = "This sign-in provider is not enabled yet."
+            default: message = http.statusCode == 429 ? "Too many requests. Try again later." : "Authentication was unsuccessful. Check your details or try again."
+            }
+            throw AuthFailure(message, http.statusCode)
+        }
+        return object
+    }
+    private func validateSession(_ payload: [String: Any]) async throws -> AccountSession {
+        guard let access = payload["access_token"] as? String, !access.isEmpty,
+              let refresh = payload["refresh_token"] as? String, !refresh.isEmpty else {
+            throw AuthFailure("No verified account session was returned.")
+        }
+        let identity = try await authCall("user", method: "GET", token: access)
+        guard let rawID = identity["id"] as? String, let uuid = UUID(uuidString: rawID),
+              let email = identity["email"] as? String, !email.isEmpty,
+              (identity["is_anonymous"] as? Bool) != true,
+              let confirmed = identity["email_confirmed_at"] as? String, !confirmed.isEmpty else {
+            throw AuthFailure("The account could not be verified.")
+        }
+        return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email)
+    }
+    private func enterAccount(_ session: AccountSession, remember: Bool) {
+        guestActive = false
+        activeSession = session
+        challenge = nil
+        recoverySession = nil
+        let saved = writeRefreshToken(remember ? session.refresh : nil)
+        let records = scopedRecordsKey.flatMap { UserDefaults.standard.string(forKey: $0) } ?? "null"
+        authReply(["event": "session", "user": ["id": session.id, "email": session.email],
+                   "records": records, "trialStart": UserDefaults.standard.double(forKey: scopedTrialKey),
+                   "rememberSaved": saved])
+    }
+    private func enterGuest() {
+        guard authConfig?.emailReady != true else { authReply(["message": "Sign in to access your tracker."]); return }
+        activeSession = nil
+        guestActive = true
+        let records = UserDefaults.standard.string(forKey: recordsKey) ??
+            UserDefaults.standard.string(forKey: "fashabmu.local.records.v1") ?? "null"
+        authReply(["event": "session", "offline": true, "records": records,
+                   "trialStart": UserDefaults.standard.double(forKey: trialKey)])
+    }
+    private func clearAccount() {
+        authEpoch += 1
+        activeSession = nil
+        recoverySession = nil
+        challenge = nil
+        guestActive = false
+        oauthSession?.cancel()
+        oauthSession = nil
+        authBusy = false
+        writeRefreshToken(nil)
+        latestReminderEvents = []
+        scheduleReminders([])
+        web.callAsyncJavaScript("window.clearTrackerAccount();", arguments: [:], in: nil, in: .page, completionHandler: nil)
+    }
+    private func authAction(_ body: [String: Any]) {
+        guard let action = body["action"] as? String else { return }
+        if action == "guest" { enterGuest(); return }
+        if action == "cancel" { authEpoch += 1; challenge = nil; recoverySession = nil; oauthSession?.cancel(); oauthSession = nil; authBusy = false; return }
+        if action == "logout" {
+            let token = activeSession?.access
+            clearAccount()
+            authReply(["event":"signedOut"])
+            if let token = token { Task { _ = try? await authCall("logout?scope=local", token: token) } }
+            return
+        }
+        guard !authBusy else { return }
+        let email = (body["email"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let password = body["password"] as? String ?? ""
+        let code = body["code"] as? String ?? ""
+        let remember = body["remember"] as? Bool ?? true
+        guard authConfig?.base != nil else { authReply(["message":"Online accounts are not connected yet."]); return }
+        if ["signup", "forgot", "otp", "verify", "recovery", "reset"].contains(action),
+           authConfig?.emailReady != true {
+            authReply(["message":"Account registration and email codes are not available yet. Continue on device for now."])
+            return
+        }
+        if action == "oauth" {
+            guard let provider = body["provider"] as? String else { return }
+            startOAuth(provider: provider, remember: remember)
+            return
+        }
+        authBusy = true
+        let epoch = authEpoch
+        Task { @MainActor in
+            defer { if epoch == self.authEpoch { self.authBusy = false } }
+            do {
+                if action == "status" {
+                    self.guestActive = false
+                    if let token = self.readRefreshToken() {
+                        let payload = try await self.authCall("token?grant_type=refresh_token", body: ["refresh_token": token])
+                        let session = try await self.validateSession(payload)
+                        guard epoch == self.authEpoch else { return }
+                        self.enterAccount(session, remember: true)
+                    } else { self.authReply(["message": self.authConfig?.emailReady == true ? "" : "Account registration and email recovery are being set up. You can continue with your on-device tracker."]) }
+                    return
+                }
+                let result: [String: Any]
+                if action == "login" {
+                    result = try await self.authCall("token?grant_type=password", body: ["email": email, "password": password])
+                } else if action == "signup" {
+                    guard password.count >= 8 else { throw AuthFailure("Use at least 8 characters.") }
+                    result = try await self.authCall("signup", body: ["email": email, "password": password])
+                    // Production email confirmation is required. Never unlock an unverified signup.
+                    if result["access_token"] == nil {
+                        guard epoch == self.authEpoch else { return }
+                        self.challenge = (email, "email", remember)
+                        self.authReply(["event":"verify", "email": email]); return
+                    }
+                } else if action == "forgot" || action == "otp" {
+                    let path = action == "forgot" ? "recover" : "otp"
+                    let request: [String: Any] = action == "forgot" ? ["email":email] : ["email":email, "create_user":false]
+                    _ = try await self.authCall(path, body: request)
+                    guard epoch == self.authEpoch else { return }
+                    self.challenge = (email, action == "forgot" ? "recovery" : "email", remember)
+                    self.authReply(["event":action == "forgot" ? "recovery" : "verify", "email":email]); return
+                } else if action == "verify" || action == "recovery" {
+                    guard let pending = self.challenge, pending.email == email,
+                          (action == "recovery") == (pending.kind == "recovery"),
+                          (6...10).contains(code.count), code.allSatisfy({$0.isNumber}) else {
+                        throw AuthFailure("Request an email code first.")
+                    }
+                    result = try await self.authCall("verify", body: ["email":email,"token":code,"type":pending.kind])
+                    let session = try await self.validateSession(result)
+                    guard epoch == self.authEpoch else { return }
+                    if action == "recovery" {
+                        self.recoverySession = session
+                        self.authReply(["event":"reset"])
+                    } else { self.enterAccount(session, remember: pending.remember) }
+                    return
+                } else if action == "reset" {
+                    guard let session = self.recoverySession, password.count >= 8 else { throw AuthFailure("Verify your recovery code first and choose a longer password.") }
+                    _ = try await self.authCall("user", method:"PUT", body:["password":password], token:session.access)
+                    _ = try? await self.authCall("logout?scope=local", token:session.access)
+                    guard epoch == self.authEpoch else { return }
+                    self.recoverySession = nil
+                    self.challenge = nil
+                    self.writeRefreshToken(nil)
+                    self.authReply(["event":"passwordChanged", "message":"Password updated. Log in with your new password."])
+                    return
+                } else { throw AuthFailure("Unknown account action.") }
+                let session = try await self.validateSession(result)
+                guard epoch == self.authEpoch else { return }
+                self.enterAccount(session, remember: remember)
+            } catch let failure as AuthFailure {
+                guard epoch == self.authEpoch else { return }
+                if action == "status", [400,401,403].contains(failure.status) { self.writeRefreshToken(nil) }
+                self.authReply(["message":failure.message])
+            } catch {
+                guard epoch == self.authEpoch else { return }
+                self.authReply(["message":"Could not reach the account service. Check your internet connection."])
+            }
+        }
+    }
+    private func base64URL(_ data: Data) -> String {
+        data.base64EncodedString().replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")
+    }
+    private func startOAuth(provider: String, remember: Bool) {
+        guard let config = authConfig, let base = config.base,
+              (provider == "apple" && config.appleEnabled) || (provider == "google" && config.googleEnabled) else {
+            authReply(["message":"This provider is not connected yet."]); return
+        }
+        var random = [UInt8](repeating:0,count:32)
+        guard SecRandomCopyBytes(kSecRandomDefault, random.count, &random) == errSecSuccess else {
+            authReply(["message":"Unable to start secure sign-in."]); return
+        }
+        let verifier = base64URL(Data(random))
+        let hash = base64URL(Data(SHA256.hash(data:Data(verifier.utf8))))
+        guard var components = URLComponents(url:base.appendingPathComponent("auth/v1/authorize"),resolvingAgainstBaseURL:false) else { return }
+        components.queryItems = [URLQueryItem(name:"provider",value:provider),URLQueryItem(name:"redirect_to",value:"shanuuu-auth://callback"),URLQueryItem(name:"code_challenge",value:hash),URLQueryItem(name:"code_challenge_method",value:"s256")]
+        guard let url = components.url else { return }
+        authBusy = true
+        let epoch = authEpoch
+        let session = ASWebAuthenticationSession(url:url,callbackURLScheme:"shanuuu-auth") { [weak self] callback,error in
+            Task { @MainActor in
+                guard let self = self, epoch == self.authEpoch else { return }
+                defer { self.oauthSession = nil; self.authBusy = false }
+                guard error == nil, let callback = callback, callback.scheme == "shanuuu-auth", callback.host == "callback",
+                      let code = URLComponents(url:callback,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name == "code"})?.value,
+                      !code.isEmpty else { self.authReply(["message":"Sign-in was cancelled or did not complete."]); return }
+                do {
+                    let payload = try await self.authCall("token?grant_type=pkce",body:["auth_code":code,"code_verifier":verifier])
+                    let identity = try await self.validateSession(payload)
+                    if self.authEpoch == epoch { self.enterAccount(identity,remember:remember) }
+                } catch { self.authReply(["message":"Could not verify the provider sign-in."]) }
+            }
+        }
+        session.presentationContextProvider = self
+        session.prefersEphemeralWebBrowserSession = !remember
+        oauthSession = session
+        if !session.start() { authBusy = false; oauthSession = nil; authReply(["message":"The sign-in browser could not open."]) }
+    }
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        return view.window ?? ASPresentationAnchor()
+    }
+    private func contactSupport(_ type: String) {
+        let feedback = type == "feedback"
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "mohammedshanooj03@gmail.com"
+        components.queryItems = [URLQueryItem(name:"subject",value:feedback ? "Shanuuu’s – Feedback and review" : "Shanuuu’s – Support request"),
+                                 URLQueryItem(name:"body",value:feedback ? "My feedback / review:\n\n" : "Please describe your issue:\n\n")]
+        guard let url = components.url else { return }
+        UIApplication.shared.open(url) { success in
+            if !success { self.alert("Contact support","Send an email to mohammedshanooj03@gmail.com using your preferred mail app.") }
+        }
     }
 
     private func openNotificationSettings() {

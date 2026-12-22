@@ -65,6 +65,7 @@ function schedulePanel(items,heading="Next 12 months",s=today()){
  return '<section class="panel forecast-panel"><div class="panel-head"><h2>'+esc(heading)+'</h2></div><p class="tiny">Projected dates from '+esc(dateFmt(s))+' through '+esc(dateFmt(anniversary))+'. Automatic renewals are projected; manual renewals show only the next due date. Fixed-term plans show their expiry, and lifetime plans show an optional review date.</p>'+months.join("")+'</section>';
 }
 function syncReminders(prompt=false){
+ if(typeof trackerAuth!=="undefined"&&!trackerAuth.ready)return;
  if(!window.webkit?.messageHandlers?.syncReminders)return;
  const events=data.demo?[]:upcomingEvents();
  // Schedule dated fixed-term plans even if they expire more than 12 months from today.
@@ -89,7 +90,7 @@ function reminderDescription(){
  if(a==="error")return "iOS could not authorize notifications. Open notification settings or try enabling again.";
  return "Tap Enable notifications and choose Allow when iOS asks. No saved plan is required.";
 }
-window.refreshTracker=function(){if(!document.getElementById("overlay").classList.contains("hidden"))return syncReminders(false);render();syncReminders(false);};
+window.refreshTracker=function(){if(typeof trackerAuth!=="undefined"&&!trackerAuth.ready)return;if(!document.getElementById("overlay").classList.contains("hidden"))return syncReminders(false);render();syncReminders(false);};
 document.addEventListener("click",e=>{
  const button=e.target.closest("button");if(!button)return;
  if(button.hasAttribute("data-membership"))membership();

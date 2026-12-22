@@ -1,9 +1,12 @@
 /* Subledger offline app shell. Subscription records remain in localStorage. */
-const CACHE = "subledger-shell-v7";
+const CACHE = "subledger-shell-v8";
 const BASE = new URL("./", self.location.href);
 const files = [
   ["./", /text\/html/i],
   ["./app.js", /javascript|ecmascript/i],
+  ["./auth.js", /javascript|ecmascript/i],
+  ["./auth.css", /text\/css/i],
+  ["./brand-extra.js", /javascript|ecmascript/i],
   ["./importer.js", /javascript|ecmascript/i],
   ["./catalog.js", /javascript|ecmascript/i],
   ["./features.js", /javascript|ecmascript/i],
@@ -16,7 +19,7 @@ const shell = files[0].url;
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     // Only cache actual static files, never sign-in pages or error documents.
-    const responses = await Promise.all(files.slice(0, 5).map(async file => {
+    const responses = await Promise.all(files.slice(0, 8).map(async file => {
       const response = await fetch(file.url, {cache:"reload", credentials:"same-origin", redirect:"error"});
       if (!response.ok || !file.type.test(response.headers.get("Content-Type") || "")) {
         throw new Error("App shell not available");
@@ -28,7 +31,7 @@ self.addEventListener("install", event => {
     }));
     const cache = await caches.open(CACHE);
     await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
-    await Promise.allSettled(files.slice(5).map(async file => {
+    await Promise.allSettled(files.slice(8).map(async file => {
       const response = await fetch(file.url, {cache:"reload", credentials:"same-origin", redirect:"error"});
       if (response.ok && file.type.test(response.headers.get("Content-Type") || "")) await cache.put(file.url, response);
     }));
