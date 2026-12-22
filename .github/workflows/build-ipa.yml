@@ -1,0 +1,23 @@
+name: Build unsigned iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Compile arm64 device app and package IPA
+        run: bash build-ipa.sh
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shanuuu-Subscription-Tracker-IPA
+          path: build/Shanuuu_Subscription_Tracker.ipa
+          if-no-files-found: error
