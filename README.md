@@ -2,7 +2,7 @@
 
 It is a subscription tracker developed by me.
 
-**Current build: 1.2** — official new logo, free access to all existing features, Try PRO membership preview, native notification controls, expanded service directory and flexible plan types. See [BUILD.md](BUILD.md) for build and upgrade instructions.
+**Current version: 3.0 (build 7)** — includes the v1.4 preview authentication and account changes, expanded offline service artwork, existing free tracker features and compatible iPhone installation identity. See [BUILD.md](BUILD.md) for build and upgrade instructions.
 
 New versioned IPAs are automatically published to [private GitHub Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) when the marketing version is increased. See BUILD.md for details.
 
@@ -18,3 +18,8 @@ New versioned IPAs are automatically published to [private GitHub Releases](http
 - Public provider settings do not show whether SMTP delivery or email templates are correct. Configure and verify the production email service, OAuth redirect allowlist and provider credentials before stable release. See BUILD.md. Existing local records remain accessible with the on-device option.
 - Contact Support and Feedback & Review are at the bottom of Settings, both with the same support address.
 - Offline brand catalog merges current and older Simple Icons marks, matching full-color SVG Logos, and selected App Store artwork validated by track ID and name. Unknown marks remain initials; no runtime logo tracking or guessed app icons.
+
+## v3.0 release
+- Promotes the v1.4 preview to the private stable release line with marketing version 3.0 and build 7. Google and GitHub OAuth are supported; email verification and recovery depend on configured Supabase SMTP/provider settings. Live sign-in and email delivery require an end-to-end device test.
+- Restores remembered sessions without briefly displaying sign-in; editable account name and photo are stored locally per account. Verified email changes require confirmation. Logo bundling attempts official site icons in addition to package marks and App Store artwork. Unavailable marks retain initials.
+- Export a backup, sign the unsigned IPA in Feather and install over the existing app using the same effective bundle identifier and compatible signing identity. Paid checkout remains unavailable; no public update feed or cross-device sync is implemented.

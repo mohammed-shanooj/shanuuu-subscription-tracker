@@ -1,4 +1,4 @@
-# Shanuuu’s Subscription Tracker 1.2
+# Shanuuu’s Subscription Tracker 3.0
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
@@ -44,3 +44,6 @@ Public auth settings are now fetched live at app startup and on OAuth selection;
 - Sign-up returned SMTP 535 Authentication failed. Resolve the SMTP credentials and authorized sending configuration at the provider, then verify signup and recovery; never disable email confirmation as a workaround.
 - Startup checks the remembered Keychain session before showing the login form. Name and avatar are read from verified identity metadata and locally editable per account. Changing login email uses Supabase email-change confirmation; include {{ .Token }} in the Change Email Address email template. Name/photo overrides and subscriptions remain local to the device.
 - Additional icons are downloaded during CI from mapped official website domains when available; exact asset source URLs are recorded in site-artwork-sources.json. Icon availability is not universal; unmatched or blocked sites retain initials.
+
+## Version 3.0 release
+The v1.4 preview is promoted to the private release line. No new feature changes beyond the version label/cache revision are included in 3.0. Keep the existing bundle identifier. The release workflow compiles and validates the device IPA and produces a SHA-256 checksum. A CI success does not prove physical-device OAuth or SMTP delivery; verify both in the installed app. Auth uses live provider settings, so credential changes do not require recompiling the IPA.
