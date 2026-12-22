@@ -30,6 +30,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private let trialKey = "shanuuu.local.trialStart"
     private var reminderGeneration = 0
     private var reminderTask: Task<Void, Never>?
+    private var notificationPermissionInFlight = false
+    private var latestReminderEvents: [[String: Any]] = []
     private let reminderPrefix = "shanuuu-day-"
     private let reminderHistoryKey = "shanuuu.reminder.history.v1"
 
@@ -38,8 +40,9 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         view.backgroundColor = UIColor(red: 0.96, green: 0.97, blue: 0.95, alpha: 1)
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        configuration.ignoresViewportScaleLimits = false
         let contentController = WKUserContentController()
-        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings"] { contentController.add(self, name: name) }
+        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification"] { contentController.add(self, name: name) }
         // Only the app's own previously stored records are injected.
         let saved = UserDefaults.standard.string(forKey: recordsKey) ?? UserDefaults.standard.string(forKey: "fashabmu.local.records.v1") ?? "null"
         let trialStart = UserDefaults.standard.double(forKey: trialKey)
@@ -52,6 +55,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         web.navigationDelegate = self
         web.uiDelegate = self
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.minimumZoomScale = 1
+        web.scrollView.maximumZoomScale = 1
+        web.scrollView.bouncesZoom = false
+        web.scrollView.pinchGestureRecognizer?.isEnabled = false
+        web.pageZoom = 1
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         NSLayoutConstraint.activate([
@@ -69,7 +77,9 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true else { return }
+        guard message.frameInfo.isMainFrame, message.webView === web,
+              let url = web.url, url.isFileURL,
+              url.lastPathComponent == "index.html" else { return }
         switch message.name {
         case "savePlans":
             guard let value = message.body as? String, value.utf8.count < 15_000_000,
@@ -86,9 +96,14 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             web.callAsyncJavaScript("window.receiveTrialStart(start);", arguments: ["start": start], in: nil, in: .page, completionHandler: nil)
         case "syncReminders":
             guard let payload = message.body as? [String: Any], let events = payload["events"] as? [[String: Any]] else { return }
-            scheduleReminders(events, requestPermission: payload["requestPermission"] as? Bool ?? false)
+            latestReminderEvents = events
+            if !notificationPermissionInFlight { scheduleReminders(events) }
+        case "requestNotifications":
+            requestNotifications()
+        case "testNotification":
+            testNotification()
         case "openSettings":
-            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            openNotificationSettings()
         default: break
         }
     }
@@ -97,20 +112,79 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         web.evaluateJavaScript("if (window.refreshTracker) window.refreshTracker();", completionHandler: nil)
     }
 
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            UIApplication.shared.open(url) { opened in
+                if !opened, let fallback = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(fallback)
+                }
+            }
+        }
+    }
+    // Explicit permission flow is separate from refresh/scheduling: returning from the
+    // iOS prompt cannot cancel the task that requested permission.
+    private func requestNotifications() {
+        guard !notificationPermissionInFlight else { return }
+        notificationPermissionInFlight = true
+        reminderTask?.cancel()
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            let center = UNUserNotificationCenter.current()
+            let before = await center.notificationSettings()
+            do {
+                if before.authorizationStatus == .notDetermined || before.authorizationStatus == .provisional {
+                    _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+                }
+                let after = await center.notificationSettings()
+                self.notificationPermissionInFlight = false
+                self.scheduleReminders(self.latestReminderEvents)
+                if after.authorizationStatus == .denied {
+                    self.alert("Notifications are off", "Open iPhone Settings → Notifications → Shanuuu’s and enable Allow Notifications. Then return here and send a test.")
+                } else if [.authorized, .provisional, .ephemeral].contains(after.authorizationStatus) {
+                    self.alert("Notifications enabled", "You can now send a test notification. Saved dated plans will be scheduled one day before the due date.")
+                } else {
+                    self.alert("Permission not enabled", "Check iPhone Settings and try again. Some signing or device settings may prevent notifications.")
+                }
+            } catch {
+                self.notificationPermissionInFlight = false
+                self.sendReminderStatus("error", pending: 0, total: 0)
+                self.alert("Unable to enable notifications", error.localizedDescription + "\nCheck iPhone settings and your signing configuration.")
+            }
+        }
+    }
+    private func testNotification() {
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
+                self.requestNotifications()
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Shanuuu’s reminder test"
+            content.body = "Notifications are working. Your dated subscription reminders can be delivered by iOS."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+            do {
+                try await center.add(UNNotificationRequest(identifier: "shanuuu-notification-test", content: content, trigger: trigger))
+                self.alert("Test scheduled", "Close this message. A notification is scheduled in 5 seconds. iOS notification and Focus settings control delivery.")
+            } catch {
+                self.alert("Unable to schedule test", error.localizedDescription)
+            }
+        }
+    }
+
     // Group reminders by due date to maximize coverage within iOS's pending-request limit.
     // Alerts use local time and do not depend on a network connection or background execution.
-    private func scheduleReminders(_ events: [[String: Any]], requestPermission: Bool) {
+    private func scheduleReminders(_ events: [[String: Any]]) {
         reminderGeneration += 1
         let generation = reminderGeneration
         reminderTask?.cancel()
         reminderTask = Task { @MainActor [weak self] in
             guard let self = self else { return }
             let center = UNUserNotificationCenter.current()
-            var settings = await center.notificationSettings()
-            if requestPermission && settings.authorizationStatus == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-                settings = await center.notificationSettings()
-            }
+            let settings = await center.notificationSettings()
             guard !Task.isCancelled, generation == self.reminderGeneration else { return }
             let authorization: String
             switch settings.authorizationStatus {
@@ -118,7 +192,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             case .provisional: authorization = "provisional"
             case .ephemeral: authorization = "ephemeral"
             case .denied: authorization = "denied"
-            default: authorization = "unknown"
+            case .notDetermined: authorization = "notDetermined"
+            @unknown default: authorization = "unknown"
             }
             guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
                 self.sendReminderStatus(authorization, pending: 0, total: 0)
@@ -248,6 +323,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         share.popoverPresentationController?.sourceView = view
         share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         present(share, animated: true)
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.scrollView.setZoomScale(1, animated: false)
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        refresh()
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }

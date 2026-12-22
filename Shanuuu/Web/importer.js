@@ -1,7 +1,7 @@
 /* Shanuuu’s Subscription Tracker: local, reviewable bulk import. Never reads device/account data silently. */
 let scanText="", scanCandidates=[], scanMessage="";
-const scanCycles=[["","Select period"],["monthly","Monthly"],["quarterly","Every 3 months"],["biannual","Every 6 months"],["annual","Yearly"]];
-const scanTypes=[["","Select type"],["recurring","Recurring"],["prepaid","Prepaid / gift"],["trial","Free trial"],["cancelled","Cancelled"]];
+const scanCycles=[["","Select period"],["weekly","Weekly"],["fortnightly","Every 2 weeks"],["monthly","Monthly"],["bimonthly","Every 2 months"],["quarterly","Every 3 months"],["biannual","Every 6 months"],["annual","Yearly"],["biennial","Every 2 years"]];
+const scanTypes=[["","Select type"],["recurring","Auto-renewing"],["manual","Manual renewal"],["prepaid","Prepaid / fixed-term"],["trial","Free trial"],["complimentary","Free / complimentary"],["lifetime","One-time / lifetime"],["cancelled","Cancelled"]];
 const MONTHS="jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 function scanDate(text, current=new Date()){
   const iso=text.match(/\b(\d{4}-\d{2}-\d{2})\b/);if(iso&&validDate(iso[1]))return {date:iso[1],inferred:false};
@@ -68,9 +68,9 @@ document.addEventListener("change",async e=>{if(e.target.id!=="scanFile")return;
 document.addEventListener("submit",e=>{if(e.target.id!=="scanForm")return;e.preventDefault();if(!mayAdd())return;const result=[],errors=[];let duplicate=0;
  for(const row of e.target.querySelectorAll("[data-candidate]")){const get=n=>row.querySelector('[name="'+n+'"]'),idx=Number(row.dataset.candidate),x=scanCandidates[idx];if(!get("include").checked)continue;
  const name=get("name").value.trim(),type=get("type").value,cycle=get("cycle").value,currency=get("currency").value,date=get("date").value,amountRaw=get("amount").value,amount=Number(amountRaw);
- if(!name||!type||!currency||!validDate(date)||amountRaw===""||!Number.isFinite(amount)||amount<0||(type==="recurring"&&!cycle)){errors.push(name||"Plan "+(idx+1));continue;}
+ if(!name||!type||!currency||(!optionalDate(type)&&!validDate(date))||(date&&!validDate(date))||(amountRaw===""&&!["complimentary","trial"].includes(type))||!Number.isFinite(amount)||amount<0||(["recurring","manual"].includes(type)&&!cycle)){errors.push(name||"Plan "+(idx+1));continue;}
  if([...(!data.demo?data.items:[]),...result].some(i=>i.name.toLowerCase()===name.toLowerCase()&&i.type===type&&i.currency===currency)){duplicate++;continue;}
- result.push({id:uid(),name,type,cycle:cycle||"monthly",currency,amount:type==="trial"?0:amount,renewal:type==="trial"?amount:0,date,auto:type==="recurring",category:scanCategory(name),url:"",notes:"Imported from "+x.source+". Confirm renewal status with provider."});
+ result.push({id:uid(),name,type,cycle:cycle||"monthly",currency,amount:["trial","complimentary"].includes(type)?0:amount,renewal:type==="trial"?amount:0,date,auto:type==="recurring",remind:true,category:scanCategory(name),url:"",notes:"Imported from "+x.source+". Confirm renewal status with provider."});
  }
  const err=document.getElementById("scanError");if(errors.length){err.textContent="Complete the required fields for "+errors.join(", ")+". No records have been added yet.";return;}
  if(!result.length){err.textContent=duplicate?"These plans already exist. Rename a plan if it belongs to a different account.":"Select at least one plan to import.";return;}
