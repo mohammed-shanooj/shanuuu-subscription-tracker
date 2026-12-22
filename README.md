@@ -2,7 +2,7 @@
 
 It is a subscription tracker developed by me.
 
-**Current version: 1.3 (build 8)** — includes the v1.4 preview authentication and account changes, expanded offline service artwork, existing free tracker features and compatible iPhone installation identity. See [BUILD.md](BUILD.md) for build and upgrade instructions.
+**Current version: 1.4 (build 9)** — includes the v1.4 preview authentication and account changes, expanded offline service artwork, existing free tracker features and compatible iPhone installation identity. See [BUILD.md](BUILD.md) for build and upgrade instructions.
 
 New versioned IPAs are automatically published to [private GitHub Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) when the marketing version is increased. See BUILD.md for details.
 
@@ -25,3 +25,6 @@ New versioned IPAs are automatically published to [private GitHub Releases](http
 - Export a backup, sign the unsigned IPA in Feather and install over the existing app using the same effective bundle identifier and compatible signing identity. Paid checkout remains unavailable; no public update feed or cross-device sync is implemented.
 
 The originally numbered v3.0 release was a numbering mistake. The corrected release is v1.3 with the same functionality. Back up records; a lower marketing version may be treated as a downgrade by an installer.
+
+## v1.4 stable release
+Promotes the current tracker to official version 1.4 (build 9), preserves v1.3 as a prior private release, and returns release automation to normal increasing-version checks. No feature changes are made in this version-only release. OAuth and SMTP delivery still require real device testing.

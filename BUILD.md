@@ -1,4 +1,4 @@
-# Shanuuu’s Subscription Tracker 1.3
+# Shanuuu’s Subscription Tracker 1.4
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
@@ -49,3 +49,6 @@ Public auth settings are now fetched live at app startup and on OAuth selection;
 The v1.4 preview is promoted to the private release line. No new feature changes beyond the version label/cache revision are included in the corrected release. Keep the existing bundle identifier. The release workflow compiles and validates the device IPA and produces a SHA-256 checksum. A CI success does not prove physical-device OAuth or SMTP delivery; verify both in the installed app. Auth uses live provider settings, so credential changes do not require recompiling the IPA.
 
 The accidental v3.0 is replaced by v1.3 (build 8) at the owner's request. The correction workflow checks the old tag, verifies the new IPA and checksum, and removes the accidental release only after the replacement is confirmed. Future releases resume normal version checks.
+
+## Version 1.4 stable release
+Version 1.4 (build 9) retains the current tracker features and bundle identifier. The one-time version correction is complete; future release jobs use the normal no-overwrite, increasing-version checks. Compile and verify the IPA before publishing. Back up device data before upgrading with compatible Feather signing.

@@ -1,5 +1,5 @@
 /* Subledger offline app shell. Subscription records remain in localStorage. */
-const CACHE = "subledger-shell-v10";
+const CACHE = "subledger-shell-v11";
 const BASE = new URL("./", self.location.href);
 const files = [
   ["./", /text\/html/i],
