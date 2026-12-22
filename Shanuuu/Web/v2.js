@@ -17,7 +17,7 @@ function v2AccountTile(u){return '<div class="v2-account-card">'+profileAvatar(u
 function v2Root(){
  const u=trackerAuth.user;
  return v2Header("Settings","Your account and app preferences",false)+v2AccountTile(u)+
- '<section class="v2-pro-card"><div><span class="v2-overline">MEMBERSHIP</span><h2>Free plan</h2><p>'+ (trialActive()?'PRO preview active until '+esc(trialEndLabel()):'All current tools included.')+'</p></div><button class="v2-pro-button" data-membership>Try PRO</button></section>'+
+ '<section class="v2-pro-card"><div><span class="v2-overline">MEMBERSHIP</span><h2>'+membershipTitle()+'</h2><p>'+esc(membershipDescription())+'</p></div><button class="v2-pro-button" data-membership>'+ (membershipState().pro?"Manage PRO":"Try PRO")+'</button></section>'+
  v2Group("Account",v2Row("◎","Account details","Profile, member ID and sign-in method",'data-v2-page="account"')+v2Row("▣","Devices & sessions","Manage your sign-in sessions",'data-v2-page="devices"'))+
  v2Group("Preferences",v2Row("◷","Notifications","Renewal alerts and test reminder",'data-v2-page="notifications"')+v2Row("₹","Currency & access",data.currency+' · On-device storage','data-v2-page="preferences"')+v2Row("▤","Calendar export","Save the next 12 months",'id="exportCalendar"'))+
  v2Group("Manage subscriptions",v2Row("⊘","Cancel a subscription","Instructions for Apple and direct purchases",'data-v2-page="cancel"')+v2Row("↶","Request a refund","Find the correct billing provider",'data-v2-page="refund"')+v2Row("↗","Open Apple Subscriptions","Manage App Store purchases",'data-v2-action="apple"'))+
@@ -31,7 +31,7 @@ function settingsV2(){
  if(!u)return "";
  switch(v2SettingsPage){
  case "account":return v2Header("Your account","Manage your personal information.")+v2AccountTile(u)+
- v2Group("Account information",v2Detail("Email",u.email)+v2Detail("Member ID",u.id)+v2Detail("Signed in with",v2Provider(u)))+
+ v2Group("Account information",v2Detail("Email",u.email)+v2Detail("Member ID",u.memberId||"Loading member ID…")+v2Detail("Signed in with",v2Provider(u)))+
  v2Group("Personal data & privacy",v2Row("↓","Download your data","Export an account-data JSON file",'data-v2-action="accountExport"')+v2Row("!","Danger zone","Request deletion of your account",'data-v2-page="danger"',"v2-danger"))+
  v2Group("Sessions",v2Row("▣","Devices","Manage this device and other sessions",'data-v2-page="devices"')+v2Row("↪","Sign out","End your current session",'data-v2-action="logout"',"v2-danger"));
  case "devices":return v2Header("Devices & sessions","Choose how to manage your sign-ins.")+
@@ -47,7 +47,7 @@ function settingsV2(){
  case "notifications":return v2Header("Notifications","Stay ahead of renewal and expiration dates.")+
  '<div class="v2-info-card"><h2>iPhone notifications</h2><p id="reminderStatus">'+esc(reminderDescription())+'</p><button class="primary" id="enableReminders">'+(reminderStatus.authorization==="denied"?"Open Settings":remindersGranted()?"Notification settings":"Enable notifications")+'</button></div>'+
  v2Group("Notification controls",v2Row("⚙","Open iPhone Settings","Change app notification permissions",'id="nativeNotificationSettings"')+v2Row("◷","Send test notification","Check that your iPhone can receive an alert",'id="testReminders" '+(remindersGranted()?"":"disabled"))+v2Row("▤","Export calendar reminders","Add alerts to your calendar",'id="exportCalendar"'))+
- '<p class="v2-note">iOS handles delivery. Renewal alerts are scheduled one day before each enabled date. PRO preview alerts are separate.</p>';
+ '<p class="v2-note">iOS handles delivery. Renewal alerts are scheduled one day before each enabled date. PRO trial alerts are separate.</p>';
  case "preferences":return v2Header("Currency & access","Personalize your tracker.")+
  '<section class="v2-group"><h2>Preferences</h2><div class="v2-group-body"><div class="v2-detail"><span>Default currency</span><select class="select" id="currency">'+options(currencies,data.currency)+'</select></div><div class="v2-detail"><span>Device storage</span><strong>Local to this account</strong></div></div></section><p class="v2-note">Changing the default currency does not convert existing plans. You must sign in to open a saved account. Once signed in, your local records can be edited without connectivity.</p>';
  case "data":return v2Header("Backup & restore","Keep a copy of your subscriptions.")+
@@ -68,26 +68,24 @@ function settingsV2(){
  default:return v2Root();
  }
 }
-function v2MembershipDate(days){return new Date((trialStart||Date.now())+days*86400000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
 function showV2Membership(){
- const [period,price]=paidPlans[v2Plan]||paidPlans[3], activePreview=trialActive();
+ const [period,price]=paidPlans[v2Plan]||paidPlans[3], status=membershipState();
  const labels=["Monthly","3 months","6 months","Yearly"];
  const detail=["₹99 per month","₹299 every 3 months","₹599 every 6 months","Approx. ₹83.25/month · 16% less than monthly"];
  const sheetEl=typeof document.getElementById==="function"?document.getElementById("sheet"):null;
  const previousScroll=sheetEl?.querySelector(".v2-membership")?sheetEl.scrollTop:0;
- openSheet('<div class="sheet-header v2-membership-header"><button class="close v2-member-back" data-close aria-label="Back">←</button><h2>Membership</h2></div><div class="v2-membership"><div class="v2-member-intro"><h2>Explore PRO for 30 days</h2><p>Your Free plan includes all current tracking features. Preview future membership options with no payment required.</p></div>'+
- '<section class="v2-timeline" aria-label="Preview timeline"><div><span aria-hidden="true">✓</span><section><h3>'+ (trialStart?"Preview started":"Today")+'</h3><p>All current tools stay unlocked. No payment method or charge.</p></section></div><div><span aria-hidden="true">◷</span><section><h3>Day 28 · '+esc(v2MembershipDate(28))+'</h3><p>An ending-soon reminder is scheduled if notifications are enabled.</p></section></div><div><span aria-hidden="true">✦</span><section><h3>Day 30 · '+esc(v2MembershipDate(30))+'</h3><p>Your preview ends. Your Free plan stays active without billing.</p></section></div></section>'+
- '<div class="v2-free-card"><div><h3>Free plan <span class="v2-free-status">Active</span></h3><p>All existing tracker features · No expiry</p></div><strong>₹0</strong></div><h3 class="v2-plan-heading">Planned PRO pricing</h3><div class="v2-plan-grid" role="group" aria-label="Select a future plan">'+[3,0,1,2].map(i=>'<button type="button" class="v2-plan '+(i===v2Plan?"selected":"")+'" data-v2-plan="'+i+'" aria-pressed="'+(i===v2Plan)+'"><span class="v2-plan-mark" aria-hidden="true">'+(i===v2Plan?"✓":"")+'</span><span><b>'+labels[i]+'</b><small>'+detail[i]+'</small></span><strong>₹'+paidPlans[i][1]+'<small> / '+paidPlans[i][0]+'</small></strong></button>').join("")+'</div>'+
+ openSheet('<div class="sheet-header v2-membership-header"><button class="close v2-member-back" data-close aria-label="Back">←</button><h2>Membership</h2></div><div class="v2-membership"><div class="v2-member-intro"><h2>'+ (status.pro?"Your PRO membership":"Try PRO free for 30 days")+'</h2><p>'+ (status.pro?esc(membershipDescription()):"All current tracking features are free. Start a 30-day PRO trial with no payment required.")+'</p></div>'+
+ '<div class="v2-free-card'+(status.pro?' v2-active-pro':'')+'"><div><h3>'+membershipTitle()+' <span class="v2-free-status">Active</span></h3><p>'+esc(status.pro?membershipDescription():"All existing tracker features · No expiry")+'</p></div><strong>'+ (status.pro?(status.kind==="trial"?"₹0":"PRO"):"₹0")+'</strong></div><h3 class="v2-plan-heading">Planned PRO pricing</h3><div class="v2-plan-grid" role="group" aria-label="Select a future plan">'+[3,0,1,2].map(i=>'<button type="button" class="v2-plan '+(i===v2Plan?"selected":"")+'" data-v2-plan="'+i+'" aria-pressed="'+(i===v2Plan)+'"><span class="v2-plan-mark" aria-hidden="true">'+(i===v2Plan?"✓":"")+'</span><span><b>'+labels[i]+'</b><small>'+detail[i]+'</small></span><strong>₹'+paidPlans[i][1]+'<small> / '+paidPlans[i][0]+'</small></strong></button>').join("")+'</div>'+
  '<p class="v2-note">Selected future price: ₹'+price+' / '+period+'. No automatic billing will begin. Prices are informational until checkout launches.</p>'+
  '<div class="v2-member-links"><button data-v2-info="restore">Restore purchases</button><button data-v2-info="redeem">Redeem code</button><button data-v2-info="terms">Terms</button><button data-v2-info="privacy">Privacy</button></div><div class="v2-member-actions">'+
- (activePreview?'<div class="v2-info-card"><h3>Preview active</h3><p>Ends '+esc(trialEndLabel())+'. Your free access continues.</p></div>':trialStart?'<div class="v2-info-card"><h3>Preview completed</h3><p>All current features are still free.</p></div>':'<button class="primary v2-wide" data-start-trial>Start 30-day free preview</button>')+
- '<button class="secondary v2-wide" data-close>Continue with Free</button></div></div>');
+ (status.pro?'<div class="v2-info-card"><h3>PRO is active</h3><p>Ends '+esc(membershipEndLabel(status))+'. Your Free plan resumes after expiry unless another verified membership applies.</p></div>':trialStart?'<div class="v2-info-card"><h3>Free trial completed</h3><p>All current features are still free.</p></div>':'<button class="primary v2-wide" data-start-trial>Start 30-day free trial</button>')+
+ '<button class="secondary v2-wide" data-close>'+(status.pro?"Done":"Continue with Free")+'</button></div></div>');
  if(previousScroll&&sheetEl)sheetEl.scrollTop=previousScroll;
 }
 const v2Info={
  restore:["Restore purchases","No paid checkout or purchase verification is available in this draft. No payment has been taken."],
  redeem:["Redeem code","Voucher redemption is not available until a secure membership and payment service is configured."],
- terms:["Membership terms","The app tracks subscriptions and reminder dates. All current features are free. The optional 30-day preview does not create a paid subscription or auto-renewal. Third-party services are managed separately."],
+ terms:["Membership terms","The app tracks subscriptions and reminder dates. All current features are free. The optional 30-day trial does not create a paid subscription or auto-renewal. Third-party services are managed separately."],
  privacy:["Privacy information","Supabase verifies your account. Subscription records and local profile changes are stored on this device. You can export your data or contact support to request deletion."]
 };
 document.addEventListener("click", e=>{

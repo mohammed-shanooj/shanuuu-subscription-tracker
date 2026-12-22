@@ -25,7 +25,7 @@ jobs:
           xcodebuild -version
           bash build-ipa.sh
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/device/Shanuuu.app/Info.plist)" = "2.0"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/device/Shanuuu.app/Info.plist)" = "10"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/device/Shanuuu.app/Info.plist)" = "11"
           (cd build && shasum -a 256 Shanuuu_Subscription_Tracker_v2.0.ipa > Shanuuu_Subscription_Tracker_v2.0.ipa.sha256)
       - name: Upload private build artifact only
         uses: actions/upload-artifact@v4

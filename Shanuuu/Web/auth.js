@@ -9,6 +9,11 @@ const authIcons={
  google:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.2 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.19 5.48-4.73 7.2l7.3 5.66c4.26-3.94 6.47-9.73 7.47-17.33z"/><path fill="#FBBC05" d="M10.53 28.59a14.43 14.43 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.7-5.98c-2.13 1.43-4.87 2.28-8.21 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
  email:'<span style="color:#6631ce;font-size:23px">✉</span>'
 };
+function confirmEye(visible){
+ const b=authEl("authConfirmShow");
+ b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'+ (visible?'<path d="m3 3 18 18"/>':'')+'</svg>';
+ b.setAttribute?.("aria-label",visible?"Hide confirm password":"Show confirm password");b.setAttribute?.("aria-pressed",String(visible));
+}
 function authMessage(s){let e=authEl("authMessage");e.textContent=s||"";e.hidden=!s}
 let authResendDeadline=0,authResendTimer=null;
 function authResendRemaining(){return Math.max(0,Math.ceil((authResendDeadline-Date.now())/1000))}
@@ -33,7 +38,7 @@ function authMode(mode,message=""){
  authEl("authDescription").textContent=login||signup?"Track, manage and optimise all your subscriptions in one place.":code?"Enter the code sent to your email address.":reset?"Choose a new password with at least 8 characters.":otp?"Enter your email to sign in or create a verified account with a secure code.":"Enter your email address to receive a secure code.";
  authEl("authLoginTab").classList.toggle("selected",login);authEl("authSignupTab").classList.toggle("selected",signup);authEl("authTabs").hidden=!(login||signup);
  authEl("authEmailField").hidden=code||reset;authEl("authEmail").required=!(code||reset);authEl("authPasswordField").hidden=!(login||signup||reset);authEl("authPassword").required=login||signup||reset;authEl("authPassword").autocomplete=login?"current-password":"new-password";authEl("authPassword").value="";authEl("authPassword").type="password";authEl("authShow").textContent="Show";
- authEl("authConfirmField").hidden=!(signup||reset);authEl("authConfirm").required=signup||reset;authEl("authConfirm").value="";
+ authEl("authConfirmField").hidden=!(signup||reset);authEl("authConfirm").required=signup||reset;authEl("authConfirm").value="";authEl("authConfirm").type="password";confirmEye(false);
  authEl("authCodeField").hidden=!code;authEl("authCode").required=code;authEl("authCode").value="";
  authEl("authOptions").hidden=!(login||signup);authEl("authForgot").hidden=!login;authEl("authSocial").hidden=!(login||signup);authEl("authBack").hidden=login;
  if(!code){trackerAuth.challengeEmail="";clearAuthResend()}
@@ -83,6 +88,7 @@ function hookAuth(){
  };
  authEl("authEmailOtp").onclick=()=>authMode("otp");authEl("authGoogle").onclick=()=>{authBusy(true);authSend("oauth",{provider:"google",remember:authEl("authRemember").checked})};authEl("authGitHub").onclick=()=>{authBusy(true);authSend("oauth",{provider:"github",remember:authEl("authRemember").checked})};
  authEl("authShow").onclick=()=>{let i=authEl("authPassword");i.type=i.type==="password"?"text":"password";authEl("authShow").textContent=i.type==="password"?"Show":"Hide"};
+ authEl("authConfirmShow").onclick=()=>{const i=authEl("authConfirm");i.type=i.type==="password"?"text":"password";confirmEye(i.type==="text")};
  authEl("authPrivacy").onclick=()=>alert("Your subscription records stay on this device. Account credentials are processed by the configured authentication provider. Support and privacy questions: mohammedshanooj03@gmail.com.");
  authEl("authTerms").onclick=()=>alert("The tracker records subscriptions and reminder dates; it does not manage or cancel third-party subscriptions. Free features remain available. For questions: mohammedshanooj03@gmail.com.");
  authEl("authForm").onsubmit=e=>{e.preventDefault();if(!trackerAuth.configured||trackerAuth.busy)return;let m=trackerAuth.mode,email=authEl("authEmail").value.trim(),password=authEl("authPassword").value,code=authEl("authCode").value.trim(),remember=authEl("authRemember").checked;

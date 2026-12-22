@@ -115,6 +115,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     func refresh() {
         guard isViewLoaded, let web = web else { return }
         web.evaluateJavaScript("if (window.refreshTracker) window.refreshTracker();", completionHandler: nil)
+        if let session = activeSession { Task { @MainActor in await self.loadMember(session) } }
     }
 
 
@@ -154,6 +155,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private var emailAutoConfirm = false
     private var providerSettingsKnown = false
     private var activeSession: AccountSession?
+    private var serverMember: (id: String, number: Int64, paidPlan: String, paidUntil: Double)?
+    private var memberFetchInFlight = false
     private var rememberAccount = false
     private var profilePickerID: String?
     private var profileBusy = false
@@ -270,23 +273,87 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let provider = appMetadata["provider"] as? String ?? "unknown"
         return AccountSession(access: access, refresh: refresh, id: uuid.uuidString.lowercased(), email: email, name: String(name), avatarURL: photo, provider: provider)
     }
-    private func enterAccount(_ session: AccountSession, remember: Bool) {
+    private func enterAccount(_ session: AccountSession, remember: Bool, askToRemember: Bool = false) {
         activeSession = session
-        rememberAccount = remember
+        serverMember = nil
+        memberFetchInFlight = false
+        rememberAccount = remember && !askToRemember
         pendingEmail = UserDefaults.standard.string(forKey: profileKey(session.id) + ".pendingEmail")
         if pendingEmail?.caseInsensitiveCompare(session.email) == .orderedSame { pendingEmail = nil; UserDefaults.standard.removeObject(forKey:profileKey(session.id) + ".pendingEmail") }
         challenge = nil
         recoverySession = nil
-        let saved = writeRefreshToken(remember ? session.refresh : nil)
+        let saved = writeRefreshToken(rememberAccount ? session.refresh : nil)
         let records = scopedRecordsKey.flatMap { UserDefaults.standard.string(forKey: $0) } ?? "null"
         authReply(["event": "session", "user": accountProfile(session),
                    "records": records, "trialStart": UserDefaults.standard.double(forKey: scopedTrialKey),
                    "rememberSaved": saved])
+        Task { @MainActor in await self.loadMember(session) }
         Task { @MainActor in await self.loadProviderAvatar(session) }
+        if askToRemember && remember { offerRememberSignIn(session) }
+    }
+    // Save only a verified, revocable session token. Never persist or collect
+    // an email password or an OAuth provider's password in the app.
+    private func offerRememberSignIn(_ session: AccountSession) {
+        let epoch = authEpoch
+        let prompt = UIAlertController(title: "Save sign-in on this iPhone?",
+            message: "Keep your account signed in securely using the iPhone Keychain. Your password is not stored by Shanuuu’s. You can sign out in Settings.", preferredStyle: .alert)
+        prompt.addAction(UIAlertAction(title: "Not Now", style: .cancel))
+        prompt.addAction(UIAlertAction(title: "Save Sign-In", style: .default) { [weak self] _ in
+            guard let self = self, self.authEpoch == epoch, let current = self.activeSession, current.id == session.id else { return }
+            if self.writeRefreshToken(current.refresh) { self.rememberAccount = true }
+            else { self.alert("Sign-in was not saved", "Your account is signed in for this session. Sign in again next time.") }
+        })
+        // OAuth dismisses its browser asynchronously; present after dismissal.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self, self.authEpoch == epoch, self.activeSession?.id == session.id else { return }
+            if self.presentedViewController == nil { self.present(prompt, animated: true) }
+        }
+    }
+    private func loadMember(_ session: AccountSession) async {
+        guard activeSession?.id == session.id, !memberFetchInFlight,
+              let config = authConfig, let base = config.base,
+              let url = URL(string: "/rest/v1/tracker_members?select=member_number,paid_plan,paid_until", relativeTo: base)?.absoluteURL,
+              url.host == base.host else { return }
+        memberFetchInFlight = true
+        let epoch = authEpoch
+        defer { if authEpoch == epoch { memberFetchInFlight = false } }
+        func request(_ token: String) -> URLRequest {
+            var request = URLRequest(url: url, timeoutInterval: 12)
+            request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            return request
+        }
+        do {
+            var (bytes, response) = try await authHTTP.data(for: request(session.access))
+            if (response as? HTTPURLResponse)?.statusCode == 401,
+               authEpoch == epoch, activeSession?.id == session.id, !authBusy, !profileBusy {
+                profileBusy = true
+                defer { if authEpoch == epoch { profileBusy = false } }
+                let fresh = try await refreshVerifiedAccount(session.id, epoch: epoch)
+                (bytes, response) = try await authHTTP.data(for: request(fresh.access))
+            }
+            guard authEpoch == epoch, let current = activeSession, current.id == session.id,
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let rows = try JSONSerialization.jsonObject(with: bytes) as? [[String: Any]],
+                  rows.count == 1, let row = rows.first,
+                  let number = (row["member_number"] as? NSNumber)?.int64Value, number >= 11111 else { return }
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            var until = 0.0
+            if let raw = row["paid_until"] as? String, let date = iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) {
+                until = date.timeIntervalSince1970 * 1000
+            }
+            serverMember = (session.id, number, row["paid_plan"] as? String ?? "", until)
+            UserDefaults.standard.set(String(number), forKey: profileKey(session.id) + ".memberNumber")
+            emitProfile(current)
+        } catch { /* Keep the existing verified display ID on transient failure. */ }
     }
     private func clearAccount() {
         authEpoch += 1
         activeSession = nil
+        serverMember = nil
+        memberFetchInFlight = false
         rememberAccount = false
         pendingEmail = nil
         profileBusy = false
@@ -431,7 +498,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     if action == "recovery" {
                         self.recoverySession = session
                         self.authReply(["event":"reset"])
-                    } else { self.enterAccount(session, remember: pending.remember) }
+                    } else { self.enterAccount(session, remember: pending.remember, askToRemember: true) }
                     return
                 } else if action == "reset" {
                     guard let session = self.recoverySession, password.count >= 8 else { throw AuthFailure("Verify your recovery code first and choose a longer password.") }
@@ -446,7 +513,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 } else { throw AuthFailure("Unknown account action.") }
                 let session = try await self.validateSession(result)
                 guard epoch == self.authEpoch else { return }
-                self.enterAccount(session, remember: remember)
+                self.enterAccount(session, remember: remember, askToRemember: true)
             } catch let failure as AuthFailure {
                 guard epoch == self.authEpoch else { return }
                 if action == "status" {
@@ -489,7 +556,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 do {
                     let payload = try await self.authCall("token?grant_type=pkce",body:["auth_code":code,"code_verifier":verifier])
                     let identity = try await self.validateSession(payload)
-                    if self.authEpoch == epoch { self.enterAccount(identity,remember:remember) }
+                    if self.authEpoch == epoch { self.enterAccount(identity,remember:remember,askToRemember:true) }
                 } catch { if self.authEpoch == epoch { self.authReply(["message":"Could not verify the provider sign-in."]) } }
             }
         }
@@ -509,7 +576,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let d = UserDefaults.standard
         let name = d.string(forKey:key + ".name") ?? session.name
         let photo = d.data(forKey:key + ".photo").map { "data:image/jpeg;base64," + $0.base64EncodedString() } ?? ""
-        return ["id":session.id,"email":session.email,"name":name,"photo":photo,"pendingEmail":pendingEmail ?? "", "provider":session.provider, "legacyBackupAvailable":legacyRecords() != nil]
+        let member = serverMember?.id == session.id ? serverMember : nil
+        let cachedNumber = d.string(forKey: key + ".memberNumber").flatMap { Int64($0) }
+        let number = member?.number ?? cachedNumber
+        let displayId = number.map { "sbt-" + String($0) } ?? ""
+        return ["id":session.id,"email":session.email,"name":name,"photo":photo,"pendingEmail":pendingEmail ?? "", "provider":session.provider, "memberId":displayId, "paidPlan":member?.paidPlan ?? "", "paidUntil":member?.paidUntil ?? 0, "legacyBackupAvailable":legacyRecords() != nil]
     }
     private func emitProfile(_ session: AccountSession, message: String = "") {
         guard activeSession?.id == session.id else { return }
@@ -783,8 +854,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 let previewReminder = Date(timeIntervalSince1970: start / 1000 + 28 * 86400)
                 if start > 0, previewReminder > now {
                     let content = UNMutableNotificationContent()
-                    content.title = "PRO preview ends in two days"
-                    content.body = "Your Free plan stays active. You will not be charged."
+                    content.title = "PRO free trial ends in two days"
+                    content.body = "Your membership returns to Free when the trial ends. You will not be charged."
                     content.sound = .default
                     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, previewReminder.timeIntervalSinceNow), repeats: false)
                     try? await center.add(UNNotificationRequest(identifier: "shanuuu-pro-preview", content: content, trigger: trigger))

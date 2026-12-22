@@ -15,7 +15,7 @@ reply({event:"restoreFailed",message:"Network unavailable"});assert.equal(get("a
 reply({event:"signedOut",configured:true,emailReady:true});assert.equal(get("authLaunch").hidden,true);
 reply({configured:true,emailReady:false,googleEnabled:false,githubEnabled:false});
 
-get("authSignupTab").onclick();assert.equal(get("authSubmit").disabled,false);assert.equal(get("authBack").hidden,false);
+get("authSignupTab").onclick();assert.equal(get("authConfirm").type,"password");get("authConfirmShow").onclick();assert.equal(get("authConfirm").type,"text");get("authConfirmShow").onclick();assert.equal(get("authConfirm").type,"password");assert.equal(get("authSubmit").disabled,false);assert.equal(get("authBack").hidden,false);
 get("authLoginTab").onclick();assert.equal(get("authSubmit").disabled,false);assert.equal(get("authBack").hidden,true);
 get("authEmailOtp").onclick();assert.equal(run("trackerAuth.mode"),"otp");assert.equal(get("authBack").hidden,false);get("authBack").onclick();assert.equal(posts.at(-1).action,"cancel");assert.equal(run("trackerAuth.mode"),"login");
 assert.equal(get("authGoogle").disabled,false);assert.equal(get("authGitHub").disabled,false);
@@ -47,7 +47,7 @@ reply({event:"resendWait",retryAfterSeconds:2,message:"Wait"});assert.equal(get(
 get("authResend").onclick();reply({event:"recovery",email:"test@example.com",resent:true,retryAfterSeconds:60});assert.match(get("authMessage").textContent,/New code requested/);
 assert.equal(get("authResend").disabled,true);get("authCode").value="123456";
 get("authForm").onsubmit({preventDefault(){}});assert.equal(posts.at(-1).action,"recovery");
-reply({event:"reset"});assert.equal(get("authResendPanel").hidden,true);assert.equal(timers.size,0);get("authPassword").value="new-password";get("authConfirm").value="new-password";
+reply({event:"reset"});assert.equal(get("authConfirm").type,"password");get("authConfirmShow").onclick();assert.equal(get("authConfirm").type,"text");assert.equal(get("authResendPanel").hidden,true);assert.equal(timers.size,0);get("authPassword").value="new-password";get("authConfirm").value="new-password";
 get("authForm").onsubmit({preventDefault(){}});assert.equal(posts.at(-1).action,"reset");
 reply({event:"passwordChanged",message:"Password updated"});assert.equal(run("trackerAuth.mode"),"login");
 assert.equal(get("trackerRoot").hidden,true);

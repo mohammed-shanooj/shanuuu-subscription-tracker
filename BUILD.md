@@ -15,6 +15,9 @@ Run node tests/auth.test.js, node tests/renewals.test.js and node tests/settings
 Build on macOS using Shanuuu.xcodeproj or bash build-ipa.sh; sign with compatible certificate/provisioning profile in Feather. Keep effective bundle identifier unchanged. Verify app update, profile and account isolation, remembered login, iOS sharing, notification permission and delivery, and all sign-in flows on a real iPhone. Records remain local, not synced.
 
 ## PRO
-30-day preview, day-28 local reminder with notification permission, day-30 Free access. Prices: ₹99/month, ₹299/3 months, ₹599/6 months, ₹999/year. No checkout, auto conversion, redemption or purchase restoration. Don't advertise features that are not implemented.
+30-day free trial, day-28 local reminder with notification permission, day-30 Free access. Prices: ₹99/month, ₹299/3 months, ₹599/6 months, ₹999/year. No checkout, auto conversion, redemption or purchase restoration. Don't advertise features that are not implemented.
 ## Brand artwork
 Existing catalog and marks are retained. Future CI may fetch additional verified artwork when available; unidentified brands retain initials. Simple Icons and Logos marks remain subject to individual brand rights.
+
+## V2.0 build 11
+The trial remains per-account on this device and shows PRO until its stored expiry. All tracking tools remain free. Paid entitlements are read exclusively from Supabase tracker_members; checkout is not connected. The member registration migration assigns IDs to existing auth users in registration order and future users on insert. Only the account itself can read its membership data. The internal UUID stays unchanged. Native Remember me uses an opt-in Keychain session prompt; Password AutoFill field semantics are provided, but the separate system Passwords save prompt requires a signed associated domain and AASA configuration.
