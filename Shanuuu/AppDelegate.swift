@@ -140,7 +140,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                       let day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: due)),
                       day >= today, let time = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
                 let key = self.reminderPrefix + text
-                let line = String(name.prefix(80)) + " — " + String(kind.prefix(40)) + ((event["price"] as? String).map { " · " + String($0.prefix(40)) } ?? "")
+                let shortName = String(name.prefix(80))
+                let shortKind = String(kind.prefix(40))
+                let price = event["price"] as? String ?? ""
+                let pricePart = price.isEmpty ? "" : " · " + String(price.prefix(40))
+                let line = "\(shortName) — \(shortKind)\(pricePart)"
                 if grouped[key] == nil { grouped[key] = (time, []) }
                 grouped[key]?.1.append(line)
             }
