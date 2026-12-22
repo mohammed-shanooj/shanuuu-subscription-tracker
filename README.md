@@ -12,3 +12,9 @@ New versioned IPAs are automatically published to [private GitHub Releases](http
 - Account settings include contact support and feedback/review via email to mohammedshanooj03@gmail.com.
 - Category symbols are shown in selection, listing and detail views. The build tries to bundle additional matching Simple Icons brand marks locally; unidentified brands show initials. Custom services remain supported.
 - The preview is built in the private v1.3-preview branch, not released as the stable v1.3. The home-screen name and bundle identifier remain unchanged.
+
+## v1.3.1 authentication and logo update (private preview)
+- Removed the compile-time authentication readiness switches. The native app now checks live Supabase provider settings. Email registration, sign-in and recovery invoke the real auth endpoints; verified email remains required. Google and Apple buttons check the current provider status when tapped and open secure OAuth only after the provider is configured.
+- Public provider settings do not show whether SMTP delivery or email templates are correct. Configure and verify the production email service, OAuth redirect allowlist and provider credentials before stable release. See BUILD.md. Existing local records remain accessible with the on-device option.
+- Contact Support and Feedback & Review are at the bottom of Settings, both with the same support address.
+- Offline brand catalog merges current and older Simple Icons marks, matching full-color SVG Logos, and selected App Store artwork validated by track ID and name. Unknown marks remain initials; no runtime logo tracking or guessed app icons.

@@ -119,9 +119,6 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private struct AuthConfig: Decodable {
         let url: String
         let publishableKey: String
-        let googleEnabled: Bool
-        let appleEnabled: Bool
-        let emailReady: Bool
         var base: URL? {
             guard let u = URL(string: url), u.scheme == "https",
                   let h = u.host, h.hasSuffix(".supabase.co"),
@@ -146,6 +143,10 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
               let bytes = try? Data(contentsOf: path) else { return nil }
         return try? JSONDecoder().decode(AuthConfig.self, from: bytes)
     }()
+    private var providerSettings: [String: Bool] = [:]
+    private var signupsDisabled = false
+    private var emailAutoConfirm = false
+    private var providerSettingsKnown = false
     private var activeSession: AccountSession?
     private var recoverySession: AccountSession?
     private var guestActive = false
@@ -189,16 +190,18 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private func authReply(_ payload: [String: Any]) {
         var result = payload
         result["configured"] = authConfig?.base != nil
-        result["emailReady"] = authConfig?.emailReady == true
-        result["googleEnabled"] = authConfig?.googleEnabled == true
-        result["appleEnabled"] = authConfig?.appleEnabled == true
+        result["emailReady"] = providerSettings["email"] ?? true
+        result["googleEnabled"] = providerSettings["google"] == true
+        result["appleEnabled"] = providerSettings["apple"] == true
+        result["providerSettingsKnown"] = providerSettingsKnown
+        result["signupsDisabled"] = signupsDisabled
         web.callAsyncJavaScript("window.receiveTrackerAuth(result);", arguments: ["result": result], in: nil, in: .page, completionHandler: nil)
     }
     private func authCall(_ path: String, method: String = "POST", body: [String: Any]? = nil, token: String? = nil) async throws -> [String: Any] {
         guard let config = authConfig, let base = config.base,
               let url = URL(string: "/auth/v1/" + path, relativeTo: base)?.absoluteURL,
               url.host == base.host else { throw AuthFailure("Account setup is not available.") }
-        var request = URLRequest(url: url, timeoutInterval: 25)
+        var request = URLRequest(url: url, timeoutInterval: path == "settings" ? 8 : 25)
         request.httpMethod = method
         request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -216,13 +219,26 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             case "email_not_confirmed": message = "Confirm your email address before signing in."
             case "otp_expired": message = "That code has expired or is incorrect. Request a new code."
             case "weak_password": message = "Choose a stronger password."
-            case "email_address_not_authorized", "over_email_send_rate_limit", "over_request_rate_limit": message = "Email delivery is restricted or rate limited. Please try later or contact support."
+            case "email_address_not_authorized": message = "Email delivery is restricted by the account service. Contact support to activate email delivery."
+            case "over_email_send_rate_limit", "over_request_rate_limit": message = "Too many email requests. Wait before requesting another code."
+            case "email_provider_disabled", "signup_disabled": message = "Registration is not enabled on the account service. Please contact support."
+            case "user_already_exists", "email_exists": message = "If you already have an account, log in or recover your password."
             case "provider_disabled": message = "This sign-in provider is not enabled yet."
             default: message = http.statusCode == 429 ? "Too many requests. Try again later." : "Authentication was unsuccessful. Check your details or try again."
             }
             throw AuthFailure(message, http.statusCode)
         }
         return object
+    }
+    private func loadProviderSettings() async throws {
+        let settings = try await authCall("settings", method: "GET")
+        guard let external = settings["external"] as? [String: Bool] else {
+            throw AuthFailure("Could not read sign-in provider settings.")
+        }
+        providerSettings = external
+        signupsDisabled = settings["disable_signup"] as? Bool ?? false
+        emailAutoConfirm = settings["mailer_autoconfirm"] as? Bool ?? false
+        providerSettingsKnown = true
     }
     private func validateSession(_ payload: [String: Any]) async throws -> AccountSession {
         guard let access = payload["access_token"] as? String, !access.isEmpty,
@@ -250,7 +266,12 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                    "rememberSaved": saved])
     }
     private func enterGuest() {
-        guard authConfig?.emailReady != true else { authReply(["message": "Sign in to access your tracker."]); return }
+        authEpoch += 1
+        authBusy = false
+        challenge = nil
+        recoverySession = nil
+        oauthSession?.cancel()
+        oauthSession = nil
         activeSession = nil
         guestActive = true
         let records = UserDefaults.standard.string(forKey: recordsKey) ??
@@ -289,29 +310,30 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         let code = body["code"] as? String ?? ""
         let remember = body["remember"] as? Bool ?? true
         guard authConfig?.base != nil else { authReply(["message":"Online accounts are not connected yet."]); return }
-        if ["signup", "forgot", "otp", "verify", "recovery", "reset"].contains(action),
-           authConfig?.emailReady != true {
-            authReply(["message":"Account registration and email codes are not available yet. Continue on device for now."])
-            return
-        }
-        if action == "oauth" {
-            guard let provider = body["provider"] as? String else { return }
-            startOAuth(provider: provider, remember: remember)
-            return
-        }
         authBusy = true
         let epoch = authEpoch
         Task { @MainActor in
-            defer { if epoch == self.authEpoch { self.authBusy = false } }
+            defer { if epoch == self.authEpoch && self.oauthSession == nil { self.authBusy = false } }
             do {
                 if action == "status" {
                     self.guestActive = false
+                    // Public provider settings are live, but cannot prove SMTP delivery.
+                    try? await self.loadProviderSettings()
+                    guard epoch == self.authEpoch else { return }
                     if let token = self.readRefreshToken() {
                         let payload = try await self.authCall("token?grant_type=refresh_token", body: ["refresh_token": token])
                         let session = try await self.validateSession(payload)
                         guard epoch == self.authEpoch else { return }
                         self.enterAccount(session, remember: true)
-                    } else { self.authReply(["message": self.authConfig?.emailReady == true ? "" : "Account registration and email recovery are being set up. You can continue with your on-device tracker."]) }
+                    } else { self.authReply(["message": ""]) }
+                    return
+                }
+                if action == "oauth" {
+                    guard let provider = body["provider"] as? String, ["apple","google"].contains(provider) else { throw AuthFailure("Unknown sign-in provider.") }
+                    try await self.loadProviderSettings()
+                    guard epoch == self.authEpoch else { return }
+                    guard self.providerSettings[provider] == true else { throw AuthFailure("\(provider == "apple" ? "Apple" : "Google") sign-in is not enabled on the account service yet. Email sign-in and the on-device tracker remain available.") }
+                    self.startOAuth(provider: provider, remember: remember)
                     return
                 }
                 let result: [String: Any]
@@ -319,6 +341,11 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     result = try await self.authCall("token?grant_type=password", body: ["email": email, "password": password])
                 } else if action == "signup" {
                     guard password.count >= 8 else { throw AuthFailure("Use at least 8 characters.") }
+                    try await self.loadProviderSettings()
+                    guard epoch == self.authEpoch else { return }
+                    guard !self.signupsDisabled, !self.emailAutoConfirm, self.providerSettings["email"] == true else {
+                        throw AuthFailure("Verified email registration is not enabled on the account service. Contact support.")
+                    }
                     result = try await self.authCall("signup", body: ["email": email, "password": password])
                     // Production email confirmation is required. Never unlock an unverified signup.
                     if result["access_token"] == nil {
@@ -376,7 +403,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     private func startOAuth(provider: String, remember: Bool) {
         guard let config = authConfig, let base = config.base,
-              (provider == "apple" && config.appleEnabled) || (provider == "google" && config.googleEnabled) else {
+              ["apple","google"].contains(provider), providerSettings[provider] == true else {
             authReply(["message":"This provider is not connected yet."]); return
         }
         var random = [UInt8](repeating:0,count:32)
@@ -385,9 +412,9 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         }
         let verifier = base64URL(Data(random))
         let hash = base64URL(Data(SHA256.hash(data:Data(verifier.utf8))))
-        guard var components = URLComponents(url:base.appendingPathComponent("auth/v1/authorize"),resolvingAgainstBaseURL:false) else { return }
+        guard var components = URLComponents(url:base.appendingPathComponent("auth/v1/authorize"),resolvingAgainstBaseURL:false) else { authReply(["message":"Unable to open provider sign-in."]); return }
         components.queryItems = [URLQueryItem(name:"provider",value:provider),URLQueryItem(name:"redirect_to",value:"shanuuu-auth://callback"),URLQueryItem(name:"code_challenge",value:hash),URLQueryItem(name:"code_challenge_method",value:"s256")]
-        guard let url = components.url else { return }
+        guard let url = components.url else { authReply(["message":"Unable to open provider sign-in."]); return }
         authBusy = true
         let epoch = authEpoch
         let session = ASWebAuthenticationSession(url:url,callbackURLScheme:"shanuuu-auth") { [weak self] callback,error in
@@ -401,7 +428,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     let payload = try await self.authCall("token?grant_type=pkce",body:["auth_code":code,"code_verifier":verifier])
                     let identity = try await self.validateSession(payload)
                     if self.authEpoch == epoch { self.enterAccount(identity,remember:remember) }
-                } catch { self.authReply(["message":"Could not verify the provider sign-in."]) }
+                } catch { if self.authEpoch == epoch { self.authReply(["message":"Could not verify the provider sign-in."]) } }
             }
         }
         session.presentationContextProvider = self

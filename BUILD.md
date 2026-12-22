@@ -28,3 +28,13 @@ On every push to main, the workflow builds an unsigned IPA and uploads an Action
 3. Configure Google OAuth in Google Cloud and Apple Sign In in the Apple Developer portal, then enter the credentials in Supabase provider settings. Register the Supabase OAuth callback URL with both providers; add `shanuuu-auth://callback` to Supabase redirect allowlist. Review Apple/Google provider policy and verify browser return on a physical iPhone signed with the intended identity.
 4. Once each flow is verified, enable the corresponding flags in `Shanuuu/Web/auth-config.json`. Do not enable emailReady until an explicit migration/backup strategy for existing local-only records is ready and tested.
 5. Test account creation, sign-in, email delivery, OTP reset, remember-me, sign-out, per-account records and notification behavior on a physical iPhone. The preview UI bridge tests are not a substitute for a real provider test. Paid plans remain previews; existing free features remain accessible.
+
+## v1.3.1 provider activation checklist
+Public auth settings are now fetched live at app startup and on OAuth selection; the previous static flags are removed. Do not edit or add readiness flags. Use the dashboard to configure actual services:
+- Supabase project: https://supabase.com/dashboard/project/oompbwhxbebfbweaczcg
+- Configure a verified SMTP sender and SMTP credentials in Authentication > Emails > SMTP Settings. Confirm signup, Magic Link / OTP, and Reset Password templates must include the numeric {{ .Token }} code. Keep Confirm email enabled.
+- Redirect URL allowlist: shanuuu-auth://callback
+- OAuth callback for Google and Apple: https://oompbwhxbebfbweaczcg.supabase.co/auth/v1/callback
+- Google: create a Web application OAuth client in Google Auth Platform and enter credentials only in Supabase provider settings.
+- Apple: enroll in the Apple Developer Program if needed, register a Sign in with Apple App ID / Services ID, configure callback and enter the generated secret in Supabase. Rotate Apple client secret before expiry.
+- CI checks only the public provider flags without sending email. Test real signup and delivery to a customer outside the Supabase organization, then OTP recovery, password login, Google and Apple on an iPhone. Never claim that a successful build proves authentication delivery.

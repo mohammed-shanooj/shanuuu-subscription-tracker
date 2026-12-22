@@ -25,12 +25,15 @@ jobs:
           persist-credentials: false
       - name: Bundle additional offline service logos
         run: |
-          if npm install --prefix "$RUNNER_TEMP/shanuuu-logos" --ignore-scripts --no-audit --no-fund --fetch-retries=0 simple-icons@16.41.0; then
-            node scripts/expand-brand-icons.js "$RUNNER_TEMP/shanuuu-logos/node_modules/simple-icons/icons"
-          else
-            echo "::warning::Additional brand package unavailable; using existing marks and initials."
-            node scripts/expand-brand-icons.js
-          fi
+          mkdir -p "$RUNNER_TEMP/shanuuu-logos" "$RUNNER_TEMP/shanuuu-legacy" "$RUNNER_TEMP/shanuuu-color"
+          npm install --prefix "$RUNNER_TEMP/shanuuu-logos" --ignore-scripts --no-audit --no-fund --fetch-retries=0 simple-icons@16.41.0 || true
+          npm install --prefix "$RUNNER_TEMP/shanuuu-legacy" --ignore-scripts --no-audit --no-fund --fetch-retries=0 simple-icons@11.15.0 || true
+          npm install --prefix "$RUNNER_TEMP/shanuuu-color" --ignore-scripts --no-audit --no-fund --fetch-retries=0 @iconify-json/logos@1.2.21 || true
+          python3 scripts/fetch-app-artwork.py
+          node scripts/expand-brand-icons.js "$RUNNER_TEMP/shanuuu-logos/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-legacy/node_modules/simple-icons/icons" "$RUNNER_TEMP/shanuuu-color/node_modules/@iconify-json/logos/icons.json"
+      - name: Check public authentication provider settings
+        run: |
+          python3 scripts/check-auth-settings.py
       - name: Verify date and membership logic
         run: |
           node tests/renewals.test.js
