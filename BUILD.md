@@ -17,3 +17,7 @@ Run `node tests/renewals.test.js`. Tests cover monthly/quarterly recurrence, lea
 ## Brand logo sources
 Simple Icons: https://github.com/simple-icons/simple-icons (CC0, individual marks may be subject to trademark rights).
 Logos: https://github.com/gilbarbara/logos (brand artwork belongs to the respective owners).
+
+## Automatic private release publishing
+
+On every push to main, the workflow builds an unsigned IPA and uploads an Actions artifact. The release job then verifies the packaged bundle ID, version, build number, iPhone device architecture, and private repository visibility. If the marketing version is new, it creates a tag and release with the IPA and SHA-256 checksum, targeting the exact build commit. Existing releases and tags are never overwritten. For future app updates, increment MARKETING_VERSION and CURRENT_PROJECT_VERSION in both Xcode target configurations, but keep com.shanuuu.subscriptiontracker unchanged. The signing identity and effective installed bundle identifier in Feather must remain compatible. Download new releases while signed into GitHub, then import, sign and install over the existing app; do not uninstall first. No public update feed or embedded personal access token is used.

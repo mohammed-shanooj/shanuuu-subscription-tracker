@@ -1,25 +1,61 @@
-name: Build unsigned iOS IPA
+name: Build and publish private iOS IPA
 on:
   workflow_dispatch:
   push:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: shanuuu-ipa-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   ios:
+    # Keep the IPA (which contains a personal photo) private.
+    if: github.event.repository.private == true
     runs-on: macos-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.compile.outputs.version }}
+      build_number: ${{ steps.compile.outputs.build_number }}
+      ipa_name: ${{ steps.compile.outputs.ipa_name }}
+      artifact_name: ${{ steps.compile.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Verify date and membership logic
         run: node tests/renewals.test.js
       - name: Xcode version
         run: xcodebuild -version
       - name: Compile arm64 device app and package IPA
+        id: compile
         run: bash build-ipa.sh
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Shanuuu-Subscription-Tracker-v1.1-IPA
-          path: build/Shanuuu_Subscription_Tracker_v1.1.ipa
+          name: ${{ steps.compile.outputs.artifact_name }}
+          path: ${{ steps.compile.outputs.ipa_path }}
           if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == true
+    needs: ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.ios.outputs.artifact_name }}
+          path: dist
+      - name: Publish verified IPA as private GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.ios.outputs.version }}
+          BUILD_NUMBER: ${{ needs.ios.outputs.build_number }}
+          IPA_NAME: ${{ needs.ios.outputs.ipa_name }}
+        run: bash scripts/publish-private-release.sh
