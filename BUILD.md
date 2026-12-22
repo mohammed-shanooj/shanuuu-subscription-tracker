@@ -1,23 +1,19 @@
-# Shanuuu’s Subscription Tracker (iOS source)
-This is an Xcode source project, not a compiled IPA. It bundles the tracker for offline use and provides a Photos picker with on-device Apple Vision OCR. It only reads the images you select. iOS does not permit direct enumeration of every App Store subscription or other app's purchases.
+# Shanuuu’s Subscription Tracker 1.1
 
-## Build an IPA
-1. Unzip the project on a Mac with an up-to-date Xcode installation.
-2. Open Fashabmu.xcodeproj. In Signing & Capabilities select your own team and use a unique bundle ID if necessary.
-3. Select a physical iOS device or Any iOS Device (arm64), and choose Product > Archive.
-4. In Organizer, export a development/release-testing IPA using an appropriate provisioning profile and signing identity. For Feather, use an IPA and certificate/profile compatible with your device and signing arrangement. No signing certificates are included.
-5. Transfer the exported IPA to Files on the iPhone and import it into Feather. A source ZIP cannot be installed as an IPA.
+- Home Screen name: Shanuuu’s
+- Bundle identifier: com.shanuuu.subscriptiontracker
+- Minimum iOS: 16.0. Native WKWebView shell and on-device screenshot OCR.
+- Membership offers: 3 days free, then 1 month ₹99, 3 months ₹299, 6 months ₹599, 1 year ₹999. The trial is recorded on this device; it is not a verified server entitlement. No checkout, payment collection, auto-renewal, or paid activation is configured. A verified merchant gateway/backend is required before accepting money. Read/export/restore/delete remain available after trial expiry.
+- Subscription projections use the original billing day, clamping shorter months, and show a year of dates. Native iOS reminders are scheduled at 9 AM the prior day with permission; alerts are grouped by date, capped at 60 pending dates, and refreshed on launch, foregrounding, and record edits. Delivery is controlled by iOS, including settings and Focus. Calendar export has a one-day alarm for each projected date.
+- The built-in service catalog has 97 entries in eight categories. It uses locally embedded Simple Icons and Logos brand marks where available, with colored initial tiles for other services. Brand marks identify third-party services only and do not imply affiliation. Custom names remain supported.
+- Updating from 1.0 changes the bundle identifier. Export your plans as JSON from old app Settings before installing 1.1, then import them in the new app. Do not delete the old app until the restored plans are verified. Feather may alter bundle identifiers depending on signing preferences.
 
-This native project's Swift build and device installation could not be tested in the Linux development environment. The web tracker and bulk import were tested separately. Existing web data can be transferred by exporting a JSON backup in web Settings and importing it into the native app. The app does not sync with the web version.
+## Build
+Open Shanuuu.xcodeproj in Xcode, or run `bash build-ipa.sh` on macOS. The GitHub Actions workflow automatically runs on main pushes or manual dispatch, verifies ARM64, and uploads the unsigned IPA. Use a valid signing certificate and provisioning profile in Feather. No signing credentials are stored here.
 
-## Automated unsigned build for Feather
-The included build-ipa.sh must run on macOS with Xcode. Run `bash build-ipa.sh` from the extracted project directory. When it succeeds, the binary is packaged as build/Shanuuu_Subscription_Tracker.ipa. The package is unsigned: Feather will require your valid signing certificate and provisioning profile on the iPhone.
+## Test
+Run `node tests/renewals.test.js`. Tests cover monthly/quarterly recurrence, leap dates, month-end clamping, cancellation, trial dates, membership pricing, and catalog size. On-device notification delivery and installation must still be tested.
 
-For a cloud build without your own Mac:
-1. Create or choose a **private** GitHub repository. The app contains your personal photo, so keep the repository private.
-2. Upload the contents of this project (including its hidden .github directory) to the repository root.
-3. The workflow runs on a GitHub-hosted macOS runner after a push to main, or manually under Actions > Build unsigned iOS IPA > Run workflow.
-4. After a successful run, download the Shanuuu-Subscription-Tracker-IPA artifact from Actions and extract the IPA. Import the IPA into Feather and sign it using your valid certificate/profile.
-5. GitHub-hosted macOS runner usage is subject to repository/account allowances and billing settings. Do not add signing keys to the repository; the workflow does not need them.
-
-The build script and workflow have been prepared but an Xcode compile has not been executed in the Linux environment. The IPA is not included.
+## Brand logo sources
+Simple Icons: https://github.com/simple-icons/simple-icons (CC0, individual marks may be subject to trademark rights).
+Logos: https://github.com/gilbarbara/logos (brand artwork belongs to the respective owners).

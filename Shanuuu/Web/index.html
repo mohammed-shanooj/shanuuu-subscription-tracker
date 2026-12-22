@@ -23,6 +23,9 @@
 @media(max-width:340px){.brand{font-size:20px}.quick strong{font-size:11px}}
 .brand-name{display:flex;flex-direction:column;line-height:1.04;gap:3px}.brand-name small{font-weight:650;font-size:11px;letter-spacing:0;color:var(--muted)}@media(max-width:340px){.brand-name small{font-size:10px}}
 .photo-mark{object-fit:cover;display:block;flex-shrink:0;background:transparent}
+
+.membership-hero{background:#142724;color:#fff;border-radius:20px;padding:20px;margin-bottom:18px}.membership-hero h2{margin:12px 0 6px;font-size:25px}.membership-hero p{line-height:1.45;color:#dce9dc;margin-bottom:12px}.membership-hero .primary{background:#c8ef83;color:#142724;width:100%}.membership-heading{margin:0 0 12px}.membership-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.paid-card{border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}.paid-card strong{font-size:27px}.paid-card button{font-size:12px;padding:8px;min-height:36px}.membership-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #dce7d7;border-radius:17px;background:#fff;padding:13px;margin-bottom:15px}.membership-banner span{display:block;color:var(--muted);font-size:12px;margin-top:3px}.membership-banner button{font-size:13px;flex-shrink:0}
+.forecast-panel .tiny{line-height:1.5}.forecast-month{border-bottom:1px solid var(--line);padding:5px 0}.forecast-month:last-child{border:0}.forecast-month summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;padding:13px 0;font-weight:700;list-style:none}.forecast-month summary::before{content:"›";font-size:20px;color:var(--accent)}.forecast-month[open] summary::before{transform:rotate(90deg)}.forecast-month summary small{font-size:12px;color:var(--muted);margin-left:auto;font-weight:500}.forecast-row{display:grid;grid-template-columns:82px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:10px 0;border-top:1px solid var(--line)}.forecast-row small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.forecast-row b{overflow-wrap:anywhere}.no-dates{padding:4px 0 12px}.service-picker{border:1px solid var(--line);background:#f5f7f4;border-radius:16px;padding:12px}.service-picker h3{font-size:15px;margin-bottom:8px}.service-search{width:100%;min-height:42px;background:white;border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;font-size:16px}.service-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:235px;overflow-y:auto;overscroll-behavior:contain}.service-option{display:flex;align-items:center;text-align:left;gap:7px;background:white;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:7px;font-size:12px;font-weight:650;overflow-wrap:anywhere}.service-option .logo{width:31px;height:31px;flex-basis:31px;border-radius:9px;font-size:12px}.logo svg{width:64%;height:64%;fill:currentColor}.service-option.chosen{border:2px solid #75a86f;background:#edf5e8}.catalog-note{font-size:12px;color:var(--muted);margin:7px 0 0}
 </style>
 </head>
 <body>
@@ -31,12 +34,14 @@
 <nav class="tabs" aria-label="Main navigation" id="desktopNav"></nav>
 <div id="demoBanner" class="demo-banner hidden"><span>You're viewing sample data, not your real subscriptions.</span><button id="removeDemo">Clear examples</button></div>
 <section id="view"></section>
-<footer>Shanuuu’s Subscription Tracker · Your data stays in this browser. <span id="connectionStatus" role="status"></span></footer>
+<footer>Shanuuu’s Subscription Tracker · Your data stays on this device. <span id="connectionStatus" role="status"></span></footer>
 </main>
 <nav class="mobile-nav" aria-label="Main navigation" id="mobileNav"></nav>
 <div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-label="Subscription details"><div class="sheet" id="sheet"></div></div>
 <div class="toast hidden" role="status" id="toast"></div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
 <script src="importer.js"></script>
+<script src="catalog.js"></script>
+<script src="features.js"></script>
 <script src="app.js"></script>
 </body></html>

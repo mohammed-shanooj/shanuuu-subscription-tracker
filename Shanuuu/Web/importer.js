@@ -65,7 +65,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
 });
 document.addEventListener("input",e=>{if(e.target.id==="scanText")scanText=e.target.value});
 document.addEventListener("change",async e=>{if(e.target.id!=="scanFile")return;const f=e.target.files?.[0];if(!f)return;if(f.size>5000000)return toast("Choose a CSV or text file under 5 MB.");try{receiveScanText(await f.text())}catch{toast("Could not read that file.")}});
-document.addEventListener("submit",e=>{if(e.target.id!=="scanForm")return;e.preventDefault();const result=[],errors=[];let duplicate=0;
+document.addEventListener("submit",e=>{if(e.target.id!=="scanForm")return;e.preventDefault();if(!mayAdd())return;const result=[],errors=[];let duplicate=0;
  for(const row of e.target.querySelectorAll("[data-candidate]")){const get=n=>row.querySelector('[name="'+n+'"]'),idx=Number(row.dataset.candidate),x=scanCandidates[idx];if(!get("include").checked)continue;
  const name=get("name").value.trim(),type=get("type").value,cycle=get("cycle").value,currency=get("currency").value,date=get("date").value,amountRaw=get("amount").value,amount=Number(amountRaw);
  if(!name||!type||!currency||!validDate(date)||amountRaw===""||!Number.isFinite(amount)||amount<0||(type==="recurring"&&!cycle)){errors.push(name||"Plan "+(idx+1));continue;}
@@ -75,5 +75,5 @@ document.addEventListener("submit",e=>{if(e.target.id!=="scanForm")return;e.prev
  const err=document.getElementById("scanError");if(errors.length){err.textContent="Complete the required fields for "+errors.join(", ")+". No records have been added yet.";return;}
  if(!result.length){err.textContent=duplicate?"These plans already exist. Rename a plan if it belongs to a different account.":"Select at least one plan to import.";return;}
  if(data.demo){if(!confirm("Replace the example plans with your imported subscriptions?"))return;data.items=[];data.demo=false}
- data.items.push(...result);save();scanText="";scanCandidates=[];scanMessage="";filter="all";query="";navigate("plans");toast(result.length+" subscriptions added"+(duplicate?"; "+duplicate+" duplicates skipped":""));
+ data.items.push(...result.map(i=>({...i,anchor:i.date,setupDate:today()})));save();scanText="";scanCandidates=[];scanMessage="";filter="all";query="";navigate("plans");toast(result.length+" subscriptions added"+(duplicate?"; "+duplicate+" duplicates skipped":""));
 });

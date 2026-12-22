@@ -9,20 +9,20 @@ fi
 root="$(pwd)"
 build="$root/build"
 stage="$build/staging"
-out="$build/Shanuuu_Subscription_Tracker.ipa"
+out="$build/Shanuuu_Subscription_Tracker_v1.1.ipa"
 mkdir -p "$build" "$stage/Payload"
-xcodebuild -project Fashabmu.xcodeproj -target Fashabmu -configuration Release \
+xcodebuild -project Shanuuu.xcodeproj -target Shanuuu -configuration Release \
   -sdk iphoneos -arch arm64 \
   CONFIGURATION_BUILD_DIR="$build/device" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-app="$build/device/Fashabmu.app"
+app="$build/device/Shanuuu.app"
 test -d "$app"
 test -f "$app/Info.plist"
 executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 test -f "$app/$executable"
 xcrun lipo "$app/$executable" -verify_arch arm64
-rm -rf "$stage/Payload/Fashabmu.app"
-ditto "$app" "$stage/Payload/Fashabmu.app"
+rm -rf "$stage/Payload/Shanuuu.app"
+ditto "$app" "$stage/Payload/Shanuuu.app"
 rm -f "$out"
 (cd "$stage" && /usr/bin/zip -qry "$out" Payload)
 unzip -t "$out" >/dev/null

@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict"), fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const web=path.join(__dirname,"../Shanuuu/Web");
+const dom={addEventListener(){},querySelector(){return {classList:{contains(){return true}}}}};
+const ctx=vm.createContext({window:{},document:dom,localStorage:{getItem(){return null}},console,Date,Intl});
+const app=fs.readFileSync(path.join(web,"app.js"),"utf8");
+const functions=app.slice(0,app.indexOf('function save()'));
+vm.runInContext(fs.readFileSync(path.join(web,"catalog.js"),"utf8")+"\n"+fs.readFileSync(path.join(web,"features.js"),"utf8")+"\n"+functions,ctx);
+function test(expr,expected){assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify("+expr+")",ctx)),expected)}
+test('forecast({date:"2027-01-31",type:"recurring",auto:true,cycle:"monthly"},"2027-01-01","2027-04-30").map(x=>x.date)',["2027-01-31","2027-02-28","2027-03-31","2027-04-30"]);
+test('forecast({date:"2028-01-31",type:"recurring",auto:true,cycle:"monthly"},"2028-02-01","2028-03-31").map(x=>x.date)',["2028-02-29","2028-03-31"]);
+test('forecast({date:"2027-02-28",anchor:"2027-01-31",type:"recurring",auto:true,cycle:"monthly"},"2027-02-01","2027-04-30").map(x=>x.date)',["2027-02-28","2027-03-31","2027-04-30"]);
+test('forecast({date:"2027-01-15",type:"recurring",auto:true,cycle:"quarterly"},"2027-01-01","2027-12-31").map(x=>x.date)',["2027-01-15","2027-04-15","2027-07-15","2027-10-15"]);
+test('forecast({date:"2027-01-15",type:"prepaid",auto:false},"2027-01-01","2027-12-31").map(x=>x.date)',["2027-01-15"]);
+test('forecast({date:"2027-01-15",type:"cancelled",auto:true},"2027-01-01","2027-12-31").length',0);
+test('forecast({date:"2027-01-15",type:"trial",auto:true,cycle:"monthly",renewal:99},"2027-01-01","2027-02-15").map(x=>[x.date,x.eventKind])',[["2027-01-15","Trial ends / first charge"],["2027-02-15","Renews"]]);
+test('paidPlans.map(x=>x[1])',[99,299,599,999]);
+test('trialLength',259200000);
+test('Object.keys(serviceCatalog).length',8);
+test('Object.values(serviceCatalog).flat().length',97);
+console.log("Renewal forecast, calendar edge cases, membership pricing, and catalog tests passed.");

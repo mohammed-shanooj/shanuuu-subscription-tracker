@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify date and membership logic
+        run: node tests/renewals.test.js
       - name: Xcode version
         run: xcodebuild -version
       - name: Compile arm64 device app and package IPA
@@ -18,6 +20,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Shanuuu-Subscription-Tracker-IPA
-          path: build/Shanuuu_Subscription_Tracker.ipa
+          name: Shanuuu-Subscription-Tracker-v1.1-IPA
+          path: build/Shanuuu_Subscription_Tracker_v1.1.ipa
           if-no-files-found: error
