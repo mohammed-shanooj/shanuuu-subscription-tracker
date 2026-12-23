@@ -1,0 +1,78 @@
+{
+  "currency": "INR",
+  "free": {
+    "amount_paise": 0,
+    "duration_months": null
+  },
+  "trial": {
+    "amount_paise": 0,
+    "duration_days": 30,
+    "auto_convert": false,
+    "verification_required": true,
+    "verification_amount_paise": 100,
+    "verification_refundable": true,
+    "verification_mode": "one_time_refundable_payment",
+    "activation": "server_verified_payment_only",
+    "tier": "Plus"
+  },
+  "paid": {
+    "monthly": {
+      "amount_paise": 7900,
+      "duration_months": 1,
+      "billing_modes": [
+        "prepaid",
+        "auto_renew"
+      ],
+      "tier": "Plus"
+    },
+    "quarterly": {
+      "amount_paise": 19900,
+      "duration_months": 3,
+      "billing_modes": [
+        "prepaid",
+        "auto_renew"
+      ],
+      "tier": "Plus"
+    },
+    "halfyearly": {
+      "amount_paise": 37900,
+      "duration_months": 6,
+      "billing_modes": [
+        "prepaid",
+        "auto_renew"
+      ],
+      "tier": "Pro"
+    },
+    "yearly": {
+      "amount_paise": 64900,
+      "duration_months": 12,
+      "billing_modes": [
+        "prepaid",
+        "auto_renew"
+      ],
+      "tier": "Pro"
+    },
+    "lifetime": {
+      "amount_paise": 99900,
+      "duration_months": null,
+      "billing_modes": [
+        "prepaid"
+      ],
+      "tier": "Lifetime Pro"
+    }
+  },
+  "payment_methods": {
+    "provider": "Razorpay",
+    "domestic": [
+      "card",
+      "upi"
+    ],
+    "upi_examples": [
+      "Google Pay",
+      "PhonePe"
+    ],
+    "international_cards": "merchant_approval_and_issuer_support_required",
+    "revolut": "eligible_issued_cards_only",
+    "mode": "test_until_approved"
+  }
+}

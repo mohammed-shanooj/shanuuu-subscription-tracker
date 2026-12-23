@@ -92,13 +92,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         case "shareFile": shareFile(message.body)
         case "settingsAction": if let body = message.body as? [String: Any] { settingsAction(body) }
         case "startTrial":
-            var start = UserDefaults.standard.double(forKey: scopedTrialKey)
-            if start == 0 {
-                start = Date().timeIntervalSince1970 * 1000
-                UserDefaults.standard.set(start, forKey: scopedTrialKey)
-            }
-            scheduleReminders(latestReminderEvents)
-            web.callAsyncJavaScript("window.receiveTrialStart(start);", arguments: ["start": start], in: nil, in: .page, completionHandler: nil)
+            // Native checkout requests never create local real memberships.
+            billingAction("billingCreate",body:["plan":"trial","billing_mode":"prepaid"])
         case "syncReminders":
             guard let payload = message.body as? [String: Any], let events = payload["events"] as? [[String: Any]] else { return }
             latestReminderEvents = events
@@ -115,7 +110,12 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     func refresh() {
         guard isViewLoaded, let web = web else { return }
         web.evaluateJavaScript("if (window.refreshTracker) window.refreshTracker();", completionHandler: nil)
-        if let session = activeSession { Task { @MainActor in await self.loadMember(session) } }
+        if let session = activeSession {
+            Task { @MainActor in await self.loadMember(session) }
+            if let id = UserDefaults.standard.string(forKey:"shanuuu.test.checkout." + session.id) {
+                billingAction("billingStatus",body:["checkout_id":id])
+            }
+        }
     }
 
 
@@ -289,6 +289,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                    "rememberSaved": saved])
         Task { @MainActor in await self.loadMember(session) }
         Task { @MainActor in await self.loadProviderAvatar(session) }
+        billingAction("billingList",body:[:])
         if askToRemember && remember { offerRememberSignIn(session) }
     }
     // Save only a verified, revocable session token. Never persist or collect
@@ -352,6 +353,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private func clearAccount() {
         authEpoch += 1
         activeSession = nil
+        billingBusy = false
         serverMember = nil
         memberFetchInFlight = false
         rememberAccount = false
@@ -697,9 +699,101 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             if !success { self.alert("Mail unavailable", "Open your preferred mail app and message mohammedshanooj03@gmail.com.") }
         }
     }
+    // Razorpay TEST only. Account JWT stays in native code; the server owns prices and verification.
+    private var billingBusy = false
+    private func billingReply(_ result: [String: Any], accountID: String) {
+        guard activeSession?.id == accountID else { return }
+        var payload = result
+        payload["accountID"] = accountID
+        web.callAsyncJavaScript("if(window.receiveTestBilling) window.receiveTestBilling(result);", arguments: ["result": payload], in: nil, in: .page, completionHandler: nil)
+    }
+    private func billingAction(_ action: String, body: [String: Any]) {
+        guard let session = activeSession, let config = authConfig, let base = config.base,
+              let url = URL(string: "/functions/v1/razorpay-test-checkout", relativeTo: base)?.absoluteURL,
+              url.host == base.host, !billingBusy else { return }
+        let epoch = authEpoch
+        var parameters: [String: Any] = [:]
+        let opensCheckout = action == "billingCreate" || action == "billingResume"
+        switch action {
+        case "billingList": parameters["action"] = "list"
+        case "billingCreate":
+            guard let plan = body["plan"] as? String, ["trial","monthly","quarterly","halfyearly","yearly","lifetime"].contains(plan),
+                  let mode = body["billing_mode"] as? String, ["prepaid","auto_renew"].contains(mode) else { return }
+            parameters = ["action":"create","plan":plan,"billing_mode":mode]
+        case "billingStatus", "billingResume", "billingCancel":
+            guard let raw = body["checkout_id"] as? String, let id = UUID(uuidString:raw) else { return }
+            parameters = ["action":action == "billingCancel" ? "cancel" : "status", "checkout_id":id.uuidString.lowercased()]
+        default: return
+        }
+        billingBusy = true
+        Task { @MainActor in
+            defer { if authEpoch == epoch { billingBusy = false } }
+            do {
+                let bytes = try JSONSerialization.data(withJSONObject:parameters)
+                func request(_ token: String) -> URLRequest {
+                    var r = URLRequest(url:url,timeoutInterval:45)
+                    r.httpMethod = "POST"
+                    r.setValue(config.publishableKey,forHTTPHeaderField:"apikey")
+                    r.setValue("Bearer " + token,forHTTPHeaderField:"Authorization")
+                    r.setValue("application/json",forHTTPHeaderField:"Content-Type")
+                    r.httpBody = bytes
+                    return r
+                }
+                var (data, response) = try await authHTTP.data(for:request(session.access))
+                if (response as? HTTPURLResponse)?.statusCode == 401,
+                   authEpoch == epoch, activeSession?.id == session.id, !authBusy, !profileBusy {
+                    profileBusy = true
+                    defer { if authEpoch == epoch { profileBusy = false } }
+                    let fresh = try await refreshVerifiedAccount(session.id,epoch:epoch)
+                    (data,response) = try await authHTTP.data(for:request(fresh.access))
+                }
+                guard authEpoch == epoch, activeSession?.id == session.id else { return }
+                guard let http = response as? HTTPURLResponse,
+                      var result = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+                      result["mode"] as? String == "test" else {
+                    throw AuthFailure("Test Checkout returned an unexpected response.")
+                }
+                if !(200..<300).contains(http.statusCode) {
+                    billingReply(["error":result["error"] as? String ?? "checkout_service_unavailable"],accountID:session.id)
+                    return
+                }
+                var checkoutURL: URL?
+                if var checkout = result["checkout"] as? [String:Any] {
+                    if let raw = checkout.removeValue(forKey:"checkout_url") as? String,
+                       let candidate = URL(string:raw), candidate.scheme == "https",
+                       candidate.user == nil, candidate.password == nil, candidate.port == nil,
+                       let host = candidate.host?.lowercased(),
+                       host == "rzp.io" || host == "razorpay.com" || host.hasSuffix(".razorpay.com") {
+                        checkoutURL = candidate
+                    }
+                    result["checkout"] = checkout
+                    if let id = checkout["id"] as? String, let state = checkout["status"] as? String {
+                        let storageKey = "shanuuu.test.checkout." + session.id
+                        if ["open","refund_pending","verified"].contains(state) { UserDefaults.standard.set(id,forKey:storageKey) }
+                        else if UserDefaults.standard.string(forKey:storageKey) == id { UserDefaults.standard.removeObject(forKey:storageKey) }
+                    }
+                }
+                if let list = result["checkouts"] as? [[String:Any]] {
+                    result["checkouts"] = list.map { item in var safe = item; safe.removeValue(forKey:"checkout_url"); return safe }
+                }
+                billingReply(result,accountID:session.id)
+                if opensCheckout {
+                    if let checkoutURL = checkoutURL {
+                        UIApplication.shared.open(checkoutURL) { success in
+                            if !success { self.billingReply(["error":"checkout_open_failed"],accountID:session.id) }
+                        }
+                    }
+                }
+            } catch {
+                if authEpoch == epoch { billingReply(["error":"checkout_service_unavailable"],accountID:session.id) }
+            }
+        }
+    }
     private func settingsAction(_ body: [String: Any]) {
         guard let session = activeSession, let action = body["action"] as? String else { return }
         switch action {
+        case "billingList", "billingCreate", "billingStatus", "billingResume", "billingCancel":
+            billingAction(action,body:body)
         case "feedback":
             let category = body["category"] as? String ?? ""
             let message = (body["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -854,7 +948,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 let previewReminder = Date(timeIntervalSince1970: start / 1000 + 28 * 86400)
                 if start > 0, previewReminder > now {
                     let content = UNMutableNotificationContent()
-                    content.title = "PRO free trial ends in two days"
+                    content.title = "Plus free trial ends in two days"
                     content.body = "Your membership returns to Free when the trial ends. You will not be charged."
                     content.sound = .default
                     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, previewReminder.timeIntervalSinceNow), repeats: false)

@@ -1,22 +1,27 @@
 "use strict";
-// Version 2.0: unrestricted free access, optional PRO trial, and reminders.
+// Version 2.0: unrestricted free access, optional Plus trial, and reminders.
 const trialLength=30*24*60*60*1000;
 const trialKey="shanuuu-trial-start-v1";
-const paidPlans=[["1 month",99],["3 months",299],["6 months",599],["1 year",999]];
+const paidPlans=[["1 month",79,"monthly",1],["3 months",199,"quarterly",3],["6 months",379,"halfyearly",6],["1 year",649,"yearly",12],["Lifetime",999,"lifetime",null]];
+const membershipTiers={monthly:"Plus Plan",quarterly:"Plus Plan",halfyearly:"Pro Plan",yearly:"Pro Plan",lifetime:"Lifetime Pro"};
+const trialVerificationPaise=100;
 let trialStart=Number(window.__shanuuuTrialStart)||0;
 let reminderStatus={authorization:"unknown",pending:0,total:0};
 function trialEnd(){return trialStart?trialStart+trialLength:0}
 function trialActive(){return trialStart>0&&Date.now()<trialEnd()}
+function hasUsedTrial(){return trialStart>0||(typeof trackerAuth!=="undefined"&&trackerAuth.user?.paidPlan==="trial")}
 function membershipState(now=Date.now()){
  const u=typeof trackerAuth!=="undefined"?trackerAuth.user:null;
  const paid=Number(u?.paidUntil)||0, labels={monthly:"Monthly",quarterly:"3 months",halfyearly:"6 months",yearly:"Yearly"};
- if(paid>now&&labels[u?.paidPlan])return {pro:true,kind:"paid",label:labels[u.paidPlan],ends:paid};
- if(trialStart>0&&now<trialEnd())return {pro:true,kind:"trial",label:"30-day free trial",ends:trialEnd()};
+ if(u?.paidPlan==="lifetime")return {pro:true,kind:"lifetime",label:"Lifetime PRO",ends:0};
+ if(paid>now&&labels[u?.paidPlan])return {pro:true,kind:"paid",tier:membershipTiers[u.paidPlan],label:labels[u.paidPlan],ends:paid};
+ if(paid>now&&u?.paidPlan==="trial")return {pro:true,kind:"trial",tier:"Plus Plan",label:"30-day free trial",ends:paid};
+ if(trialStart>0&&now<trialEnd())return {pro:true,kind:"trial",tier:"Plus Plan",label:"30-day free trial",ends:trialEnd()};
  return {pro:false,kind:"free",label:"Free plan",ends:0};
 }
 function membershipEndLabel(m=membershipState()){return m.ends?new Date(m.ends).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):""}
-function membershipTitle(){return membershipState().pro?"PRO plan":"Free plan"}
-function membershipDescription(){const m=membershipState();return m.pro?m.label+" · Ends "+membershipEndLabel(m):"All current tracking features included."}
+function membershipTitle(){const m=membershipState();const test=typeof testMembershipActive==="function"?testMembershipActive():null;return m.pro?(m.tier||(m.kind==="lifetime"?"Lifetime Pro":"Pro Plan")):test?testTier(test.plan)+" · TEST":"Free plan"}
+function membershipDescription(){const m=membershipState();const test=typeof testMembershipActive==="function"?testMembershipActive():null;return m.pro?m.label+(m.kind==="lifetime"?" · No expiry":" · Ends "+membershipEndLabel(m)):test?"Simulated membership · Real plan remains Free"+(test.plan==="lifetime"?"":" · Ends "+new Date(test.paid_until).toLocaleString("en-IN")):"All current tracking features included."}
 function trialLabel(){return membershipTitle()}
 function trialEndLabel(){return trialStart?new Date(trialEnd()).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):""}
 function mayAdd(){return true}
@@ -24,9 +29,8 @@ function membership(){ if(typeof showV2Membership==="function")showV2Membership(
 function setTrialStart(value){trialStart=Number(value)||0;render();if(document.querySelector("#overlay:not(.hidden) .v2-membership"))membership()}
 window.receiveTrialStart=setTrialStart;
 function activateTrial(){
- if(trialStart)return membership();
- if(window.webkit?.messageHandlers?.startTrial)window.webkit.messageHandlers.startTrial.postMessage({});
- else toast("Sign in using the iPhone app to start your free trial.")
+ if(hasUsedTrial())return membership();
+ toast("Trial verification is unavailable until Razorpay checkout is connected.")
 }
 // Dates use the original billing anchor, not the previous clamped date.
 // E.g. January 31 -> February 28 -> March 31.
@@ -100,7 +104,7 @@ function refreshMembershipDisplay(){
  if(sig===lastMembershipSignature)return;
  lastMembershipSignature=sig;
  const header=document.getElementById("proTop");
- if(header)header.textContent=m.pro?"✦ PRO plan":"✦ Try PRO";
+ if(header)header.textContent=m.pro?"✦ "+membershipTitle():"✦ Try PRO";
  if(typeof active!=="undefined"&&(active==="home"||(active==="settings"&&v2SettingsPage==="root")))render();
  if(document.querySelector("#overlay:not(.hidden) .v2-membership"))membership();
 }
