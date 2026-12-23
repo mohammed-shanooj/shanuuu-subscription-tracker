@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(false);
             WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSupportMultipleWindows(false);s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);s.setSupportZoom(false);s.setTextZoom(100);s.setCacheMode(WebSettings.LOAD_NO_CACHE);
             if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
-            CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
             WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
             web.setWebViewClient(new WebViewClient(){
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
