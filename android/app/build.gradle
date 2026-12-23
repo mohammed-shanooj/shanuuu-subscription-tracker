@@ -16,6 +16,10 @@ android {
     buildTypes { release { minifyEnabled false }; debug { debuggable true } }
 }
 dependencies {
+    // Align transitive Kotlin runtime modules from AndroidX and ML Kit.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'androidx.core:core:1.15.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
