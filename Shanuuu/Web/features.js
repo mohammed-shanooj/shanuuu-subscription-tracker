@@ -1,5 +1,5 @@
 "use strict";
-// Version 2.0: unrestricted free access, optional Plus trial, and reminders.
+// Version 1.5: unrestricted free access, optional Plus trial, and reminders.
 const trialLength=30*24*60*60*1000;
 const trialKey="shanuuu-trial-start-v1";
 const paidPlans=[["1 month",79,"monthly",1],["3 months",199,"quarterly",3],["6 months",379,"halfyearly",6],["1 year",649,"yearly",12],["Lifetime",999,"lifetime",null]];

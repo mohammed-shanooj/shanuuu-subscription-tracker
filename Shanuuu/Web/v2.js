@@ -1,5 +1,5 @@
 "use strict";
-// Draft v2.0. The native bridge is the only authority for account sessions.
+// Version 1.5. The native bridge is the only authority for account sessions.
 let v2SettingsPage="root", v2Plan=3, v2BillingMode="prepaid", feedbackDraft={category:"Feature",message:"",reply:""};
 const supportEmail="mohammedshanooj03@gmail.com";
 const v2Provider=u=>({google:"Google",github:"GitHub",email:"Email"}[u?.provider]||"Not available");
@@ -23,7 +23,7 @@ function v2Root(){
  v2Group("Manage subscriptions",v2Row("⊘","Cancel a subscription","Instructions for Apple and direct purchases",'data-v2-page="cancel"')+v2Row("↶","Request a refund","Find the correct billing provider",'data-v2-page="refund"')+v2Row("↗","Open Apple Subscriptions","Manage App Store purchases",'data-v2-action="apple"'))+
  v2Group("Your data",v2Row("↓","Backup & restore","Export or restore saved subscriptions",'data-v2-page="data"')+v2Row("◈","Privacy & account data","Download your details or request account deletion",'data-v2-page="privacy"'))+
  v2Group("Help & support",v2Row("✎","Send feedback","Feature requests, bugs or other feedback",'data-v2-action="feedback"',"v2-help-row")+v2Row("✉","Contact Support",supportEmail,'data-support="support"',"v2-help-row")+v2Row("☆","Rate Shanuuu’s","Share your review with us",'data-v2-action="review"',"v2-review-row")+v2Row("↗","Invite friends","Share an invitation",'data-v2-action="invite"',"v2-invite-row"))+
- '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 2.0 draft</span></div>';
+ '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.5</span></div>';
 }
 function v2Detail(label,value){return '<div class="v2-detail"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
 function settingsV2(){

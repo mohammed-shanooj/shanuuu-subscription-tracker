@@ -1,9 +1,9 @@
-# Build and verification — v2.0 draft
-Do not publish this draft. The archived workflow .github/workflows/build-ipa.yml.disabled is intentionally inert. Restore the release workflow from the live repository after the owner approves final release; preserve newer CI changes.
+# Build and verification — v1.5 (build 13)
+Owner-approved private release from v1.5-release. The earlier preview builds 11 and 12 were named v2.0; the final marketing version is 1.5. The release workflow verifies the device build and publishes only to the private repository.
 
 ## Email authentication: verify SMTP delivery
 Project: https://supabase.com/dashboard/project/oompbwhxbebfbweaczcg
-On 22 December 2026, Supabase Auth logged SMTP 535 (authentication failed) for signup and 422 (OTP signups not allowed) for a not-yet-registered account. The v2.0 client allows OTP account creation when verified email registration is enabled, and handles the OTP-disabled error explicitly. This code does not repair rejected SMTP credentials. The owner subsequently updated SMTP settings; live delivery has not been re-tested.
+On 22 December 2026, Supabase Auth logged SMTP 535 (authentication failed) for signup and 422 (OTP signups not allowed) for a not-yet-registered account. The v1.5 client allows OTP account creation when verified email registration is enabled, and handles the OTP-disabled error explicitly. This code does not repair rejected SMTP credentials. The owner subsequently updated SMTP settings; live delivery has not been re-tested.
 
 1. From Brevo Settings > SMTP & API, copy the actual Login, not the host. In Supabase Authentication > Emails > SMTP Settings, use smtp-relay.brevo.com, port 587, exact SMTP login, and active SMTP key. Sender email must be a verified Brevo sender. Reuse an existing key if active and original value is saved; never expose it in source or chat. If revoked, expired or lost, it must be replaced.
 2. Keep email confirmation and signups enabled. Include the numeric {{ .Token }} code in Confirm signup, Magic Link/OTP, Reset Password and Change Email Address templates. Never bypass verification.
@@ -14,7 +14,7 @@ On 22 December 2026, Supabase Auth logged SMTP 535 (authentication failed) for s
 Run node tests/auth.test.js, node tests/renewals.test.js and node tests/settings-v2.test.js. These cover mocked account state, settings, resend countdown and native request routes by source checks, and date calculations but not live SMTP or native device APIs.
 Build on macOS using Shanuuu.xcodeproj or bash build-ipa.sh; sign with compatible certificate/provisioning profile in Feather. Keep effective bundle identifier unchanged. Verify app update, profile and account isolation, remembered login, iOS sharing, notification permission and delivery, and all sign-in flows on a real iPhone. Records remain local, not synced.
 
-## PRO
+## Earlier membership implementation (historical)
 30-day ₹0 Plus trial with planned refundable ₹1 verification payment, day-28 local reminder for legacy trials with notification permission, day-30 Free access. Prices: Free ₹0, 30-day free trial ₹0, Plus ₹79/month, Plus ₹199/3 months, Pro ₹379/6 months, Pro ₹649/year, ₹999 lifetime (one-time, no expiry). Prepaid and auto-renew use the same prices for fixed-duration plans; lifetime is prepaid only. No checkout, auto conversion, redemption or purchase restoration. New trial activations are disabled until verified Razorpay payment and refund handling is connected. Previously started trials are not invalidated. Use a one-time refundable ₹1 payment (no mandate), not a hidden fee. Verify payment capture, user and order binding, currency and amount on the server. Refund the full ₹1 through Razorpay, persist idempotency and refund status, and issue the 30-day trial at most once per account. Do not enable checkout until refund and payment test scenarios pass. Don't advertise features that are not implemented.
 See supabase/billing-plans.json for the proposed server-side price configuration in paise and supabase/lifetime_entitlement.sql for the pending lifetime entitlement migration. Do not apply or enable payment collection before the Razorpay backend is configured and verified in test mode.
 ## Brand artwork
