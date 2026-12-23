@@ -1,0 +1,48 @@
+const assert=require("node:assert/strict"), fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const web=path.join(__dirname,"../app/src/main/assets/web");
+const dom={addEventListener(){},querySelector(){return {classList:{contains(){return true}}}}};
+const ctx=vm.createContext({window:{},document:dom,localStorage:{getItem(){return null}},console,Date,Intl});
+const app=fs.readFileSync(path.join(web,"app.js"),"utf8");
+const functions=app.slice(0,app.indexOf('function save()'));
+vm.runInContext(fs.readFileSync(path.join(web,"catalog.js"),"utf8")+"\n"+fs.readFileSync(path.join(web,"features.js"),"utf8")+"\n"+functions,ctx);
+function test(expr,expected){assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify("+expr+")",ctx)),expected)}
+test('forecast({date:"2027-01-31",type:"recurring",auto:true,cycle:"monthly"},"2027-01-01","2027-04-30").map(x=>x.date)',["2027-01-31","2027-02-28","2027-03-31","2027-04-30"]);
+test('forecast({date:"2028-01-31",type:"recurring",auto:true,cycle:"monthly"},"2028-02-01","2028-03-31").map(x=>x.date)',["2028-02-29","2028-03-31"]);
+test('forecast({date:"2027-02-28",anchor:"2027-01-31",type:"recurring",auto:true,cycle:"monthly"},"2027-02-01","2027-04-30").map(x=>x.date)',["2027-02-28","2027-03-31","2027-04-30"]);
+test('forecast({date:"2027-01-15",type:"recurring",auto:true,cycle:"quarterly"},"2027-01-01","2027-12-31").map(x=>x.date)',["2027-01-15","2027-04-15","2027-07-15","2027-10-15"]);
+test('forecast({date:"2027-01-15",type:"prepaid",auto:false},"2027-01-01","2027-12-31").map(x=>x.date)',["2027-01-15"]);
+test('forecast({date:"2027-01-15",type:"cancelled",auto:true},"2027-01-01","2027-12-31").length',0);
+test('forecast({date:"2027-01-15",type:"trial",auto:true,cycle:"monthly",renewal:99},"2027-01-01","2027-02-15").map(x=>[x.date,x.eventKind])',[["2027-01-15","Trial ends / first charge"],["2027-02-15","Renews"]]);
+test('paidPlans.map(x=>x[1])',[79,199,379,649,999]);
+const billing=JSON.parse(fs.readFileSync(path.join(__dirname,"../supabase/billing-plans.json"),"utf8"));
+assert.equal(billing.currency,"INR");
+assert.equal(billing.free.amount_paise,0);
+assert.equal(billing.trial.amount_paise,0);
+assert.equal(billing.trial.tier,"Plus");
+assert.equal(billing.trial.duration_days,30);
+assert.equal(billing.trial.auto_convert,false);
+assert.equal(billing.trial.verification_required,true);
+assert.equal(billing.trial.verification_amount_paise,100);
+assert.equal(billing.trial.verification_refundable,true);
+for(const [period,price,id,months] of JSON.parse(vm.runInContext("JSON.stringify(paidPlans)",ctx))){
+ assert.equal(billing.paid[id].amount_paise,price*100);
+ assert.equal(billing.paid[id].duration_months,months);
+ assert.deepEqual(billing.paid[id].billing_modes,id==="lifetime"?["prepaid"]:["prepaid","auto_renew"]);
+}
+test('trialLength',2592000000);
+test('Object.keys(serviceCatalog).length',8);
+assert.ok(vm.runInContext("Object.values(serviceCatalog).flat().length",ctx)>800);
+test('mayAdd()',true);
+test('forecast({date:"2027-01-15",type:"manual",auto:false,cycle:"monthly"},"2027-01-01","2027-12-31").map(x=>x.eventKind)',["Manual renewal due"]);
+test('forecast({date:"",type:"lifetime",auto:false},"2027-01-01","2027-12-31").length',0);
+test('forecast({date:"2027-01-15",type:"lifetime",auto:false},"2027-01-01","2027-12-31").map(x=>x.eventKind)',["Review date"]);
+test('forecast({date:"",type:"complimentary",auto:false},"2027-01-01","2027-12-31").length',0);
+test('forecast({date:"2027-06-15",type:"complimentary",auto:false},"2027-01-01","2027-12-31").map(x=>x.eventKind)',["Expires"]);
+test('forecast({date:"2027-01-01",type:"recurring",auto:true,cycle:"weekly"},"2027-01-01","2027-01-22").map(x=>x.date)',["2027-01-01","2027-01-08","2027-01-15","2027-01-22"]);
+test('state({type:"recurring",auto:false,date:"2020-01-01"})',"manual");
+test('state({type:"lifetime",auto:false,date:""})',"lifetime");
+test('dueText({date:""})',"No expiry");
+test('serviceCatalog["Entertainment"].some(x=>x[0].toLowerCase()==="sonyliv")',true);
+test('serviceCatalog["Entertainment"].some(x=>x[0].toLowerCase()==="jiohotstar")',true);
+console.log("Service count:",vm.runInContext("Object.values(serviceCatalog).flat().length",ctx));
+console.log("Renewal forecast, calendar edge cases, membership pricing, and catalog tests passed.");
