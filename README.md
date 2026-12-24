@@ -141,7 +141,7 @@ Report reproducible bugs through [GitHub Issues](https://github.com/mohammed-sha
 
 ## Licensing
 
-No open-source license is currently declared. Public visibility alone does not grant general permission to redistribute or modify the software beyond applicable law and GitHub terms. Third-party artwork and dependencies retain their respective terms.
+The original proprietary project materials are subject to the [All Rights Reserved notice](LICENSE). Public repository visibility does not constitute an open-source license. Third-party materials retain their respective terms, and applicable GitHub terms and statutory rights remain unaffected.
 
 ---
 
