@@ -17,6 +17,10 @@ A digital subscription management platform designed to bring clarity to recurrin
 
 </div>
 
+<div align="center">
+  <img src="IMG_5086.png" alt="Product showcase featuring login, subscription management, dashboard, renewal calendar and membership screens in device mockups" width="100%" />
+</div>
+
 ## Why Shanuuu’s?
 
 ### Overview
