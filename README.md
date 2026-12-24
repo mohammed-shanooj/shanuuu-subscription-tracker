@@ -102,9 +102,16 @@ Users should retain control over their subscription records. The project encoura
 
 This section describes development principles rather than a formal privacy policy or a claim of independent security certification.
 
+## Community and contributions
+
+- [Discussions](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/discussions): share ideas and ask questions.
+- [Open issues](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/issues): report reproducible problems and find development tasks.
+- [Pull requests](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/pulls): review proposed changes; drafts are not shipped features.
+- [Release history](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases): check distributed builds before installing.
+
 ## Project status
 
-This project is under active development. The default branch documentation previously identified iOS 1.4 (build 9); consult the release assets for distributed versions. Paid checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
+This project is under active development. Build notes include historical iOS 1.4 information; consult the release assets for distributed versions. Paid checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
 
 ### Future direction
 
@@ -134,7 +141,7 @@ Report reproducible bugs through [GitHub Issues](https://github.com/mohammed-sha
 
 ## Licensing
 
-No open-source license is declared here. Third-party artwork and dependencies retain their respective terms.
+No open-source license is currently declared. Public visibility alone does not grant general permission to redistribute or modify the software beyond applicable law and GitHub terms. Third-party artwork and dependencies retain their respective terms.
 
 ---
 
