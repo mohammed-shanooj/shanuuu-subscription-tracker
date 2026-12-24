@@ -1,4 +1,6 @@
-# Shanuuu’s Subscription Tracker 1.4
+# Shanuuu’s Subscription Tracker — build and historical release notes
+
+> Historical version-specific instructions follow. The repository is now public; the documented private-only release guard may prevent release publishing. Verify the current workflow and version metadata before distributing any build. Do not remove signing or secret protections.
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
