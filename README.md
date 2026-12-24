@@ -63,6 +63,15 @@ This project is under active development. The default branch documentation previ
 - [Contribution guidelines](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
 
+### Additional resources
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Installation](docs/INSTALLATION.md)
+- [Testing](docs/TESTING.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Support](SUPPORT.md)
+- [Community standards](CODE_OF_CONDUCT.md)
+
 ## Feedback and support
 
 Report reproducible bugs through [GitHub Issues](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/issues), or contact the project maintainer at mohammedshanooj03@gmail.com. Do not include credentials, payment details or personal subscription records in public reports.
