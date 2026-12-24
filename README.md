@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="Shanuuu/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="Shanuuu’s official app icon" width="128" height="128" />
+
 # Shanuuu’s Subscription Tracker
 
 **One place for every subscription.**
