@@ -2,6 +2,13 @@
 
 Historical versions documented by the project. See GitHub Releases for distributed builds.
 
+## 1.5 (build 13) — published release
+- Release notes report mandatory sign-in, Email/Google/GitHub providers, OTP resend controls and remembered sessions.
+- Refreshed settings, account-data export and support-mediated deletion requests.
+- Updated membership previews and Razorpay Test Mode integration; no production billing or live entitlements.
+- Physical-device verification remains required. See [release notes](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5) for details.
+- The main branch still declares 1.4 (build 9); this entry describes the tagged release, not main.
+
 ## 1.4 (build 9)
 - Version-only stable update; retains tracker features and bundle identity.
 
