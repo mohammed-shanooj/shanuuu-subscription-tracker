@@ -1,6 +1,6 @@
 # Shanuuu’s Subscription Tracker — build and historical release notes
 
-> Historical version-specific instructions follow. The repository is now public; the documented private-only release guard may prevent release publishing. Verify the current workflow and version metadata before distributing any build. Do not remove signing or secret protections.
+> Historical version-specific instructions follow; pricing and Apple sign-in instructions below are archived, not current configuration. The latest published release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5), while main currently declares v1.4 (build 9). Do not build main expecting the v1.5 feature set. The repository is now public; the documented private-only release guard may prevent release publishing. Verify the current workflow and version metadata before distributing any build. Do not remove signing or secret protections.
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
@@ -11,7 +11,7 @@
 - Version 1.2 retains the version 1.1 bundle identifier. Export a JSON backup before updating; use the same effective bundle identifier and compatible signing identity in Feather. Version 1.0 used a different identifier and requires backup/restore for migration.
 
 ## Build
-Open Shanuuu.xcodeproj in Xcode, or run `bash build-ipa.sh` on macOS. The GitHub Actions workflow automatically runs on main pushes or manual dispatch, verifies ARM64, and uploads the unsigned IPA. Use a valid signing certificate and provisioning profile in Feather. No signing credentials are stored here.
+Open Shanuuu.xcodeproj in Xcode, or run `bash build-ipa.sh` on macOS. The IPA workflow is triggered on main pushes or manual dispatch, but its build and release jobs are restricted to private repositories and are skipped in this public repository. Use a valid signing certificate and provisioning profile in Feather. No signing credentials are stored here.
 
 ## Test
 Run `node tests/renewals.test.js`. Tests cover monthly/quarterly recurrence, leap dates, month-end clamping, cancellation, trial dates, membership pricing, and catalog size. On-device notification delivery and installation must still be tested.
@@ -42,7 +42,7 @@ Public auth settings are now fetched live at app startup and on OAuth selection;
 - CI checks only the public provider flags without sending email. Test real signup and delivery to a customer outside the Supabase organization, then OTP recovery, password login, Google and Apple on an iPhone. Never claim that a successful build proves authentication delivery.
 
 ## Version 1.4 preview
-- GitHub replaces Apple on the login screen. Create a GitHub OAuth App at https://github.com/settings/applications/new; callback: https://oompbwhxbebfbweaczcg.supabase.co/auth/v1/callback. Enter its client ID and secret only into Supabase Authentication > Sign In / Providers > GitHub. Keep the private source repository private. The existing shanuuu-auth://callback allowlist entry is still required.
+- GitHub replaces Apple on the login screen. Create a GitHub OAuth App at https://github.com/settings/applications/new; callback: https://oompbwhxbebfbweaczcg.supabase.co/auth/v1/callback. Enter its client ID and secret only into Supabase Authentication > Sign In / Providers > GitHub. This instruction applied to the historical private repository; the repository is now public. The existing shanuuu-auth://callback allowlist entry is still required.
 - Sign-up returned SMTP 535 Authentication failed. Resolve the SMTP credentials and authorized sending configuration at the provider, then verify signup and recovery; never disable email confirmation as a workaround.
 - Startup checks the remembered Keychain session before showing the login form. Name and avatar are read from verified identity metadata and locally editable per account. Changing login email uses Supabase email-change confirmation; include {{ .Token }} in the Change Email Address email template. Name/photo overrides and subscriptions remain local to the device.
 - Additional icons are downloaded during CI from mapped official website domains when available; exact asset source URLs are recorded in site-artwork-sources.json. Icon availability is not universal; unmatched or blocked sites retain initials.

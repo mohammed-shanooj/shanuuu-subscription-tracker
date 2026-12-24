@@ -116,7 +116,7 @@ This section describes development principles rather than a formal privacy polic
 
 ## Project status
 
-This project is under active development. Build notes include historical iOS 1.4 information; consult the release assets for distributed versions. Paid checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
+This project is under active development. The latest published iOS release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5). Main currently declares v1.4 (build 9); the tagged release and main source must be reconciled before the next build. The IPA workflow is private-only and skips builds in this public repository. The v1.5 release notes describe Razorpay Test Mode only; production checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
 
 ### Future direction
 
