@@ -129,6 +129,7 @@ The roadmap includes improvements to subscription entry and renewal reliability,
 - [Development roadmap](docs/ROADMAP.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
+- [Privacy policy — initial iOS notice](PRIVACY.md)
 
 ### Additional resources
 
