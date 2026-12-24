@@ -167,4 +167,4 @@ Thank you to everyone who helps improve the project through genuine feedback, te
 
 ## License
 
-[All Rights Reserved](LICENSE) — original proprietary project materials. Public repository visibility does not constitute an open-source license. Third-party materials retain their respective terms, and applicable GitHub terms and statutory rights remain unaffected.
+[All Rights Reserved](LICENSE).
