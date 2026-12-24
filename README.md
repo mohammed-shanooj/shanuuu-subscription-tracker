@@ -141,18 +141,30 @@ The roadmap includes improvements to subscription entry and renewal reliability,
 - [Support](SUPPORT.md)
 - [Community standards](CODE_OF_CONDUCT.md)
 
-## Feedback and support
+## Our Roadmap
 
-Report reproducible bugs through [GitHub Issues](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/issues), or contact the project maintainer at mohammedshanooj03@gmail.com. Do not include credentials, payment details or personal subscription records in public reports.
+See what is planned, what is under development and what has shipped in our [development roadmap](docs/ROADMAP.md). Follow the living backlog in [GitHub Issues](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/issues).
 
-## Licensing
+Please review the [contribution guidelines](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
-The original proprietary project materials are subject to the [All Rights Reserved notice](LICENSE). Public repository visibility does not constitute an open-source license. Third-party materials retain their respective terms, and applicable GitHub terms and statutory rights remain unaffected.
+## Getting in touch
 
----
+- [GitHub Issues](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/issues) — bugs and feature requests.
+- [GitHub Discussions](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/discussions) — questions and ideas.
+- [mohammedshanooj03@gmail.com](mailto:mohammedshanooj03@gmail.com) — project contact.
+- [SECURITY.md](SECURITY.md) — private security reporting, not the public tracker.
+- [Website](https://shanuuu.xyz) — product information.
 
-<div align="center">
+Do not include credentials, payment details or personal subscription records in public reports.
 
-**Shanuuu’s** · Built to make subscription management simpler.
+## ❤️ Contributors
 
-</div>
+[<img src="https://github.com/mohammed-shanooj.png?size=64" width="48" height="48" alt="Mohammed Shanooj N S" />](https://github.com/mohammed-shanooj)
+
+**[Mohammed Shanooj N S](https://github.com/mohammed-shanooj)** — Founder and maintainer.
+
+Thank you to everyone who helps improve the project through genuine feedback, testing and contributions. See the [repository contributor history](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/graphs/contributors) for recorded contributions.
+
+## License
+
+[All Rights Reserved](LICENSE) — original proprietary project materials. Public repository visibility does not constitute an open-source license. Third-party materials retain their respective terms, and applicable GitHub terms and statutory rights remain unaffected.
