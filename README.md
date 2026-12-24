@@ -6,7 +6,7 @@
 
 **One place for every subscription.**
 
-A subscription management app designed to help people understand recurring expenses, organize memberships and stay ahead of renewal dates.
+A digital subscription management platform designed to bring clarity to recurring expenses, simplify membership organization and help individuals make more informed decisions about their digital services.
 
 [Website](https://shanuuu.xyz) · [Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) · [Documentation](BUILD.md) · [Roadmap](docs/ROADMAP.md)
 
@@ -18,7 +18,30 @@ A subscription management app designed to help people understand recurring expen
 
 ## Why Shanuuu’s?
 
-Subscriptions are easy to start and difficult to keep track of. Shanuuu’s brings recurring and fixed-term memberships into a single organized experience, with renewal planning and reminders.
+### Overview
+
+Shanuuu’s Subscription Tracker is an independently developed software project focused on simplifying the management of digital subscriptions. It brings recurring payments, fixed-term memberships, complimentary access and other subscription arrangements into a unified tracking experience.
+
+The project is designed for individuals who use multiple digital services, including entertainment platforms, productivity tools, educational resources, cloud storage and software memberships. Instead of relying on scattered receipts, separate applications or memory, users can maintain an organized record of their services and upcoming renewal dates.
+
+### The problem
+
+Subscription-based services have become a common part of everyday life. Managing multiple billing cycles, introductory offers and expiration dates can become difficult, particularly when services use different renewal arrangements. Unnoticed renewals and forgotten expiration dates can make it harder to understand ongoing spending.
+
+Shanuuu’s addresses this organizational problem by providing a central place to record subscriptions and plan ahead. It is a tracking tool, not a bank, payment processor or automatic cancellation service.
+
+### Mission and vision
+
+Our mission is to make subscription management simpler, more transparent and accessible. The long-term vision is to develop a reliable cross-platform experience that helps users understand their digital commitments and manage them with greater confidence.
+
+The project prioritizes usability, clear renewal information, responsible handling of user data and continuous improvement. Planned capabilities are evaluated separately from features already implemented.
+
+### Who it is for
+
+- Individuals managing entertainment, music and streaming memberships.
+- Students organizing educational tools and complimentary access.
+- Professionals tracking productivity software and cloud services.
+- Anyone who wants a clearer overview of recurring and fixed-term digital commitments.
 
 ## Features
 
@@ -30,6 +53,20 @@ Subscriptions are easy to start and difficult to keep track of. Shanuuu’s brin
 | Service catalog | Browse worldwide and Indian services across eight categories, or add custom services. |
 | Account access | Supabase-backed authentication; provider availability depends on configuration. |
 | Backup | Export local records before upgrades or account changes. |
+
+### Subscription lifecycle
+
+The tracker is designed around the lifecycle of a membership: adding its details, identifying its billing arrangement, reviewing upcoming dates and updating the record when the membership changes. Recurring plans can project future dates, while prepaid and non-renewing plans can be tracked against their expiration or review dates.
+
+The documented service catalog includes eight categories: Entertainment, Productivity, AI & Software, Education, Music, Cloud & Storage, Security and Others. Custom entries support services outside the catalog.
+
+### How it works
+
+1. Select a service from the catalog or create a custom entry.
+2. Record the relevant membership details and renewal arrangement.
+3. Review upcoming dates using the renewal calendar.
+4. Enable reminders where supported and permitted by the device.
+5. Update records when a plan changes, expires or is cancelled externally.
 
 ## Get started
 
@@ -53,9 +90,25 @@ node tests/renewals.test.js
 
 On macOS, open `Shanuuu.xcodeproj` in Xcode or run `bash build-ipa.sh`. See [BUILD.md](BUILD.md) for prerequisites, signing and release details.
 
+### Technical approach
+
+The documented iOS implementation combines a native application shell with web-based interface logic. Supabase provides authentication services, while the documented subscription records remain on-device. Native iOS capabilities support reminders and screenshot OCR. Authentication alone does not establish cloud synchronization.
+
+Development emphasizes renewal-date correctness, compatible application upgrades and reproducible builds. Automated renewal tests cover date calculations; physical-device testing remains necessary for authentication, installation and notification delivery.
+
+### Privacy and responsible development
+
+Users should retain control over their subscription records. The project encourages backups before upgrades and avoids requesting credentials or personal subscription information through public issue reports. Security concerns should be reported through the documented private contact channel.
+
+This section describes development principles rather than a formal privacy policy or a claim of independent security certification.
+
 ## Project status
 
 This project is under active development. The default branch documentation previously identified iOS 1.4 (build 9); consult the release assets for distributed versions. Paid checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
+
+### Future direction
+
+The roadmap includes improvements to subscription entry and renewal reliability, mobile and web usability, authentication verification, secure synchronization research and evaluation of privacy-preserving subscription discovery. Payment integration must be validated before checkout is enabled. These are development objectives, not guaranteed release commitments.
 
 ## Documentation
 
@@ -67,6 +120,7 @@ This project is under active development. The default branch documentation previ
 
 ### Additional resources
 
+- [Frequently asked questions](docs/FAQ.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Installation](docs/INSTALLATION.md)
 - [Testing](docs/TESTING.md)
