@@ -13,6 +13,7 @@ A digital subscription management platform designed to bring clarity to recurrin
 ![iOS](https://img.shields.io/badge/iOS-16%2B-111111?logo=apple)
 ![Status](https://img.shields.io/badge/status-active%20development-blue)
 ![Platform](https://img.shields.io/badge/platform-iPhone-lightgrey)
+[![Regression checks](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/actions/workflows/ci.yml)
 
 </div>
 
