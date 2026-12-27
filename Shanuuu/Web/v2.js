@@ -1,5 +1,8 @@
 "use strict";
-// Version 1.6. The native bridge is the only authority for account sessions.
+// Version 1.7. The native bridge is the only authority for account sessions.
+let nativeCloud={status:"Compare your copies before uploading or restoring.",checked:false};
+function resetNativeCloud(){nativeCloud={status:"Compare your copies before uploading or restoring.",checked:false}}
+window.receiveNativeCloud=function(result){if(!trackerAuth.ready||trackerAuth.user?.id!==result.accountID)return;nativeCloud=result;if(active==="settings"&&v2SettingsPage==="data"&&$("#overlay").classList.contains("hidden"))render();};
 let v2SettingsPage="root", v2Plan=3, v2BillingMode="prepaid", feedbackDraft={category:"Feature",message:"",reply:""};
 const supportEmail="mohammedshanooj03@gmail.com";
 const v2Provider=u=>({google:"Google",github:"GitHub",email:"Email"}[u?.provider]||"Not available");
@@ -24,7 +27,7 @@ function v2Root(){
  v2Group("Your data",v2Row("↓","Backup & restore","Export or restore saved subscriptions",'data-v2-page="data"')+v2Row("◈","Privacy & account data","Download your details or request account deletion",'data-v2-page="privacy"'))+
  v2Group("About",v2Row("◉","About Shanuuu’s","Product showcase, website and privacy policy",'data-v2-page="about"'))+
  v2Group("Help & support",v2Row("✎","Send feedback","Feature requests, bugs or other feedback",'data-v2-action="feedback"',"v2-help-row")+v2Row("✉","Contact Support",supportEmail,'data-support="support"',"v2-help-row")+v2Row("☆","Rate Shanuuu’s","Share your review with us",'data-v2-action="review"',"v2-review-row")+v2Row("↗","Invite friends","Share an invitation",'data-v2-action="invite"',"v2-invite-row"))+
- '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.6</span></div>';
+ '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.7</span></div>';
 }
 function v2Detail(label,value){return '<div class="v2-detail"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
 function settingsV2(){
@@ -32,7 +35,7 @@ function settingsV2(){
  if(!u)return "";
  switch(v2SettingsPage){
  case "about":return v2Header("About Shanuuu’s","One place for every subscription.")+
- '<section class="v2-info-card v2-about"><div class="v2-about-brand"><img src="icon-192.png" alt=""><div><h2>Shanuuu’s Subscription Tracker</h2><p>Manifest Studios LTZ</p></div></div><img class="v2-showcase" src="showcase.png" alt="Earlier iPhone interface showcase with sign-in, saved plans, dashboard, calendar and membership options"><p class="tiny">Illustration of an earlier build. Membership pricing is developmental; live billing is not available.</p><p>Track recurring payments, prepaid plans, free offers and renewal dates. Current native records remain on this device; export a backup to transfer your plans.</p><a class="primary v2-wide" href="https://shanuuu.xyz/about.html" target="_blank" rel="noopener noreferrer">Official website and showcase</a><a class="secondary v2-wide" href="https://shanuuu.xyz/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a><a class="secondary v2-wide" href="https://github.com/mohammed-shanooj/shanuuu-subscription-tracker" target="_blank" rel="noopener noreferrer">Project on GitHub</a></section>';
+ '<section class="v2-info-card v2-about"><div class="v2-about-brand"><img src="icon-192.png" alt=""><div><h2>Shanuuu’s Subscription Tracker</h2><p>Manifest Studios LTZ</p></div></div><img class="v2-showcase" src="showcase.png" alt="Earlier iPhone interface showcase with sign-in, saved plans, dashboard, calendar and membership options"><p class="tiny">Illustration of an earlier build. Membership pricing is developmental; live billing is not available.</p><p>Track recurring payments, prepaid plans, free offers and renewal dates. Plans stay on this device unless you explicitly use Cloud backup. Export a file before replacing either copy.</p><a class="primary v2-wide" href="https://shanuuu.firmseal128.chatgpt.site/about" target="_blank" rel="noopener noreferrer">Official website and showcase</a><a class="secondary v2-wide" href="https://shanuuu.firmseal128.chatgpt.site/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a><a class="secondary v2-wide" href="https://github.com/mohammed-shanooj/shanuuu-subscription-tracker" target="_blank" rel="noopener noreferrer">Project on GitHub</a></section>';
  case "account":return v2Header("Your account","Manage your personal information.")+v2AccountTile(u)+
  v2Group("Account information",v2Detail("Email",u.email)+v2Detail("Member ID",u.memberId||"Loading member ID…")+v2Detail("Signed in with",v2Provider(u)))+
  v2Group("Personal data & privacy",v2Row("↓","Download your data","Export an account-data JSON file",'data-v2-action="accountExport"')+v2Row("!","Danger zone","Request deletion of your account",'data-v2-page="danger"',"v2-danger"))+
@@ -42,7 +45,7 @@ function settingsV2(){
  '<p class="v2-note">The app does not have access to a full list of your devices. Signing out everywhere revokes refresh sessions; other access tokens can remain valid until they expire.</p>'+
  v2Group("Session controls",v2Row("↪","Sign out this device","Keep your local plans saved for this account",'data-v2-action="logout"',"v2-danger")+v2Row("⊘","Sign out everywhere","Revoke sessions on other devices too",'data-v2-action="logoutAll"',"v2-danger"));
  case "privacy":return v2Header("Privacy & account data","You control your local information.")+
- '<div class="v2-note">Your sign-in identity is verified by Supabase. Subscription records, custom profile details and backups remain on your device. Native records stay on-device. Web records are synced separately. <a href="https://shanuuu.xyz/privacy.html" target="_blank" rel="noopener noreferrer">Read the current privacy policy.</a></div>'+
+ '<div class="v2-note">Your sign-in identity is verified by Supabase. Subscription records stay on your device unless you explicitly upload a cloud copy. Cloud records are linked to your account and shared with the website. Profile overrides and exported backups remain local. <a href="https://shanuuu.firmseal128.chatgpt.site/privacy" target="_blank" rel="noopener noreferrer">Read the current privacy policy.</a></div>'+
  v2Group("Your information",v2Row("↓","Download your data","Save or share a JSON file from iOS",'data-v2-action="accountExport"')+v2Row("▤","Subscription backup","Export a file you can restore",'id="exportData"')+v2Row("!","Danger zone","Request account deletion",'data-v2-page="danger"',"v2-danger"));
  case "danger":return v2Header("Danger zone","Account deletion and local storage.")+
  '<div class="v2-warning"><h2>Delete your account</h2><p>Send an account deletion request to support. Support must verify your identity and remove your account securely. This does not immediately delete your account or cancel subscriptions.</p><button class="v2-destructive" data-v2-action="deleteRequest">Request account deletion</button></div>'+
@@ -56,7 +59,7 @@ function settingsV2(){
  case "data":return v2Header("Backup & restore","Keep a copy of your subscriptions.")+
  v2Group("Backups",v2Row("↓","Export backup","Save JSON to Files or share it",'id="exportData"')+v2Row("↑","Restore a backup","Replace plans with a backup file",'id="importData"')+(u.legacyBackupAvailable?v2Row("▣","Previous device-only backup","Export your earlier unsigned records with your permission",'data-v2-action="legacyBackup"'):""))+
  v2Group("Local information",v2Row("◈","Load sample plans","Explore example subscriptions",'data-demo '+(data.items.length?"disabled":""))+v2Row("!","Clear all plans","Permanently remove current account’s local plans",'id="clearData"',"v2-danger"))+
- '<p class="v2-note">Back up before changing devices or reinstalling. Your subscription records do not sync automatically.</p>';
+ '<section class="v2-group"><h2>Account cloud backup</h2><div class="v2-group-body"><p class="v2-note">'+esc(nativeCloud.status)+'</p><button class="secondary" data-v2-action="cloudInspect">Compare with cloud</button><button class="secondary" data-v2-action="cloudUpload" '+(nativeCloud.checked?"":"disabled")+'>Upload this iPhone copy</button><button class="secondary" data-v2-action="cloudRestore" '+(nativeCloud.checked&&nativeCloud.hasCloud?"":"disabled")+'>Restore cloud copy</button><p class="v2-note">Optional, manual transfer across iPhone and web. Both copies stay separate until you choose; upload replaces the cloud copy. Export first. Sample plans cannot be uploaded.</p></div></section>';
  case "feedback":{
  const review=feedbackDraft.category==="Review";
  return v2Header(review?"Rate Shanuuu’s":"Send feedback",review?"Share your experience with the app.":"Tell us what worked, what didn’t, or what you’d like next.")+
@@ -156,6 +159,9 @@ document.addEventListener("click", e=>{
  case "invite":v2Native("invite");break
  case "accountExport":if(confirm("Export your account details and saved subscriptions as a private file?"))v2Native("accountExport");break
  case "legacyBackup":if(confirm("Export earlier device-only records? Only continue if they belong to you."))v2Native("legacyBackup");break
+ case "cloudInspect":v2Native("cloudInspect");break
+ case "cloudUpload":if(confirm("Upload this iPhone copy to your account, replacing the compared cloud copy? Export a backup first."))v2Native("cloudUpload");break
+ case "cloudRestore":if(confirm("Restore the compared cloud copy onto this iPhone, replacing local plans? Export a backup first."))v2Native("cloudRestore",{expected:JSON.stringify(data)});break
  case "deleteRequest":if(confirm("Open an account deletion request to support? Your account will not be deleted immediately."))v2Native("deleteRequest");break
  case "logout":if(confirm("Sign out of this device? Your saved plans remain here."))authSend("logout");break
  case "logoutAll":if(confirm("Sign out of all sessions? Other devices will need to sign in again."))authSend("logoutAll");break

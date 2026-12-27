@@ -11,7 +11,7 @@ for(const label of ["Account details","Devices &amp; sessions","Cancel a subscri
 for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund","about"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
 assert.ok(run('v2SettingsPage="account";settingsV2()').includes("GitHub"));
 const about=run('v2SettingsPage="about";settingsV2()');
-assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.xyz/privacy.html"));
+assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.firmseal128.chatgpt.site/privacy"));
 assert.ok(fs.statSync(path.join(web,"showcase.png")).size>0);
 assert.ok(run('v2SettingsPage="data";settingsV2()').includes("Previous device-only backup"));
 const feedback=run('v2SettingsPage="feedback";settingsV2()');
@@ -56,3 +56,9 @@ assert.ok(run('showV2Membership();sheet').includes('data-plan="trial" data-mode=
 run('trackerAuth.user.id="different-account"');
 assert.equal(run('membershipTitle()'),"Free plan");
 console.log("v2 settings, membership, bridge gating and no-guest checks passed (mock only).");
+
+assert.match(run('v2SettingsPage="data";settingsV2()'), /data-v2-action="cloudUpload" disabled/);
+run('nativeCloud={status:"Compared",checked:true,hasCloud:true}');
+assert.match(run('settingsV2()'), /data-v2-action="cloudRestore" >Restore cloud copy/);
+run('resetNativeCloud()');
+assert.match(run('settingsV2()'), /data-v2-action="cloudRestore" disabled/);
