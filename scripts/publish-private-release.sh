@@ -62,7 +62,8 @@ gh release create "$tag" "$ipa" "$ipa.sha256" \
   --repo "$GITHUB_REPOSITORY" \
   --target "$GITHUB_SHA" \
   --title "Shanuuu’s V$VERSION" \
-  --notes-file RELEASE_NOTES.md --latest
+  --notes "Version $VERSION (build $BUILD_NUMBER). Unsigned ARM64 iOS IPA. Sign and install with Feather using the same effective bundle identifier and compatible signing identity. Back up your data before updating." \
+  --generate-notes --latest
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   printf 'Published private release [%s](https://github.com/%s/releases/tag/%s). Download the IPA while signed into GitHub.\n' "$tag" "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
 fi
