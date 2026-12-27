@@ -1,0 +1,25 @@
+name: Validate iOS V1.7 development (no release)
+on:
+  push:
+    branches: ["feature/ios-about-privacy"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/ios-about-privacy'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: JavaScript regressions
+        run: node --test tests/*.test.js
+      - name: Build unsigned IPA
+        run: |
+          bash build-ipa.sh
+          test "$( /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/device/Shanuuu.app/Info.plist )" = "1.7"
+          test "$( /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/device/Shanuuu.app/Info.plist )" = "15"
+          unzip -t build/Shanuuu_Subscription_Tracker_v1.7.ipa
+          shasum -a 256 build/Shanuuu_Subscription_Tracker_v1.7.ipa

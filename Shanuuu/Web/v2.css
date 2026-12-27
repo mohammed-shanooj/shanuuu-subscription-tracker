@@ -31,3 +31,5 @@ body:not(.auth-open){background:#fff}
 @media(max-width:750px){.sheet:has(.v2-membership-header){height:100dvh;max-height:100dvh;border-radius:0;padding:calc(16px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));background:#fff}.v2-feedback-send{margin-top:12px}}
 
 .v2-active-pro{background:#f4efff;border-color:#d9ccff}.v2-active-pro>strong{color:#6045c9}.v2-active-pro .v2-free-status{background:#e6dcff;color:#583ab4}
+
+.v2-about-brand{display:flex;align-items:center;gap:14px}.v2-about-brand img{width:48px;height:48px;border-radius:12px}.v2-about-brand h2{font-size:18px}.v2-about-brand p{font-size:14px;color:var(--muted);margin-top:4px}.v2-showcase{display:block;width:100%;height:auto;border-radius:14px}.v2-about a{display:block;text-align:center;text-decoration:none;min-height:44px}

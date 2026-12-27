@@ -89,7 +89,7 @@ function hookAuth(){
  authEl("authEmailOtp").onclick=()=>authMode("otp");authEl("authGoogle").onclick=()=>{authBusy(true);authSend("oauth",{provider:"google",remember:authEl("authRemember").checked})};authEl("authGitHub").onclick=()=>{authBusy(true);authSend("oauth",{provider:"github",remember:authEl("authRemember").checked})};
  authEl("authShow").onclick=()=>{let i=authEl("authPassword");i.type=i.type==="password"?"text":"password";authEl("authShow").textContent=i.type==="password"?"Show":"Hide"};
  authEl("authConfirmShow").onclick=()=>{const i=authEl("authConfirm");i.type=i.type==="password"?"text":"password";confirmEye(i.type==="text")};
- authEl("authPrivacy").onclick=()=>alert("Your subscription records stay on this device. Account credentials are processed by the configured authentication provider. Support and privacy questions: mohammedshanooj03@gmail.com.");
+
  authEl("authTerms").onclick=()=>alert("The tracker records subscriptions and reminder dates; it does not manage or cancel third-party subscriptions. Free features remain available. For questions: mohammedshanooj03@gmail.com.");
  authEl("authForm").onsubmit=e=>{e.preventDefault();if(!trackerAuth.configured||trackerAuth.busy)return;let m=trackerAuth.mode,email=authEl("authEmail").value.trim(),password=authEl("authPassword").value,code=authEl("authCode").value.trim(),remember=authEl("authRemember").checked;
   if(["signup","reset"].includes(m)&&(password.length<8||password!==authEl("authConfirm").value)){authMessage("Use at least 8 characters and match both passwords.");return}
