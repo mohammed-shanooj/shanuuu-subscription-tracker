@@ -7,7 +7,7 @@ Historical versions documented by the project. See GitHub Releases for distribut
 - Refreshed settings, account-data export and support-mediated deletion requests.
 - Updated membership previews and Razorpay Test Mode integration; no production billing or live entitlements.
 - Physical-device verification remains required. See [release notes](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5) for details.
-- The main branch still declares 1.4 (build 9); this entry describes the tagged release, not main.
+- The reconciliation candidate restores tagged v1.5 sources; the original published tag and artifact remain unchanged.
 
 ## 1.4 (build 9)
 - Version-only stable update; retains tracker features and bundle identity.

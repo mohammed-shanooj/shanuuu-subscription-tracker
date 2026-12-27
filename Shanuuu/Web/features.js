@@ -1,29 +1,36 @@
 "use strict";
-// Version 1.2: unrestricted free access, optional Pro preview, and reminders.
-const trialLength=3*24*60*60*1000;
+// Version 1.5: unrestricted free access, optional Plus trial, and reminders.
+const trialLength=30*24*60*60*1000;
 const trialKey="shanuuu-trial-start-v1";
-const paidPlans=[["1 month",99],["3 months",299],["6 months",599],["1 year",999]];
+const paidPlans=[["1 month",79,"monthly",1],["3 months",199,"quarterly",3],["6 months",379,"halfyearly",6],["1 year",649,"yearly",12],["Lifetime",999,"lifetime",null]];
+const membershipTiers={monthly:"Plus Plan",quarterly:"Plus Plan",halfyearly:"Pro Plan",yearly:"Pro Plan",lifetime:"Lifetime Pro"};
+const trialVerificationPaise=100;
 let trialStart=Number(window.__shanuuuTrialStart)||0;
-if(!window.webkit?.messageHandlers?.startTrial){try{trialStart=Number(localStorage.getItem(trialKey))||0}catch{}}
 let reminderStatus={authorization:"unknown",pending:0,total:0};
 function trialEnd(){return trialStart?trialStart+trialLength:0}
 function trialActive(){return trialStart>0&&Date.now()<trialEnd()}
-function trialLabel(){return trialActive()?"Pro preview active":"Free plan"}
+function hasUsedTrial(){return trialStart>0||(typeof trackerAuth!=="undefined"&&trackerAuth.user?.paidPlan==="trial")}
+function membershipState(now=Date.now()){
+ const u=typeof trackerAuth!=="undefined"?trackerAuth.user:null;
+ const paid=Number(u?.paidUntil)||0, labels={monthly:"Monthly",quarterly:"3 months",halfyearly:"6 months",yearly:"Yearly"};
+ if(u?.paidPlan==="lifetime")return {pro:true,kind:"lifetime",label:"Lifetime PRO",ends:0};
+ if(paid>now&&labels[u?.paidPlan])return {pro:true,kind:"paid",tier:membershipTiers[u.paidPlan],label:labels[u.paidPlan],ends:paid};
+ if(paid>now&&u?.paidPlan==="trial")return {pro:true,kind:"trial",tier:"Plus Plan",label:"30-day free trial",ends:paid};
+ if(trialStart>0&&now<trialEnd())return {pro:true,kind:"trial",tier:"Plus Plan",label:"30-day free trial",ends:trialEnd()};
+ return {pro:false,kind:"free",label:"Free plan",ends:0};
+}
+function membershipEndLabel(m=membershipState()){return m.ends?new Date(m.ends).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):""}
+function membershipTitle(){const m=membershipState();const test=typeof testMembershipActive==="function"?testMembershipActive():null;return m.pro?(m.tier||(m.kind==="lifetime"?"Lifetime Pro":"Pro Plan")):test?testTier(test.plan)+" · TEST":"Free plan"}
+function membershipDescription(){const m=membershipState();const test=typeof testMembershipActive==="function"?testMembershipActive():null;return m.pro?m.label+(m.kind==="lifetime"?" · No expiry":" · Ends "+membershipEndLabel(m)):test?"Simulated membership · Real plan remains Free"+(test.plan==="lifetime"?"":" · Ends "+new Date(test.paid_until).toLocaleString("en-IN")):"All current tracking features included."}
+function trialLabel(){return membershipTitle()}
 function trialEndLabel(){return trialStart?new Date(trialEnd()).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):""}
 function mayAdd(){return true}
-function membership(){
- openSheet('<div class="sheet-header"><h2>Shanuuu’s membership</h2><button class="close" data-close aria-label="Close">×</button></div>'+
- '<div class="membership-hero"><span class="pill">FREE · ACTIVE</span><h2>Free forever</h2><p><strong style="font-size:31px">₹0</strong> · No expiry</p><p>All current features are included: unlimited custom services, adding and editing plans, scanning, reminders, calendar and backup. No payment required.</p><button class="primary" data-close>Continue free</button></div>'+
- '<h3 class="membership-heading">Try PRO</h3><div class="paid-card" style="margin-bottom:12px"><span>3-day free PRO preview</span><strong>₹0</strong><p class="tiny">'+(trialActive()?'Preview ends '+esc(trialEndLabel())+'. All features stay available.':trialStart?'The preview has ended. Your Free plan remains active.':'Optional preview only. No features are locked in the current version and no automatic charge applies.')+'</p>'+(!trialStart?'<button class="secondary" data-start-trial>Start free preview</button>':'')+'</div>'+
- '<h3 class="membership-heading">Future PRO plans</h3><div class="membership-grid">'+paidPlans.map(([period,price])=>'<div class="paid-card"><span>'+period+'</span><strong>₹'+price+'</strong><button class="secondary" disabled>Coming soon</button></div>').join("")+'</div>'+
- '<div class="note">PRO-exclusive features and payment checkout will arrive in a later update. No payment will be taken, and all existing features remain available on Free.</div>');
-}
-function setTrialStart(value){trialStart=Number(value)||0;render();membership()}
+function membership(){ if(typeof showV2Membership==="function")showV2Membership(); }
+function setTrialStart(value){trialStart=Number(value)||0;render();if(document.querySelector("#overlay:not(.hidden) .v2-membership"))membership()}
 window.receiveTrialStart=setTrialStart;
 function activateTrial(){
- if(trialStart)return membership();
- if(window.webkit?.messageHandlers?.startTrial)window.webkit.messageHandlers.startTrial.postMessage({});
- else {const n=Date.now();try{localStorage.setItem(trialKey,String(n))}catch{};setTrialStart(n)}
+ if(hasUsedTrial())return membership();
+ toast("Trial verification is unavailable until Razorpay checkout is connected.")
 }
 // Dates use the original billing anchor, not the previous clamped date.
 // E.g. January 31 -> February 28 -> March 31.
@@ -90,7 +97,19 @@ function reminderDescription(){
  if(a==="error")return "iOS could not authorize notifications. Open notification settings or try enabling again.";
  return "Tap Enable notifications and choose Allow when iOS asks. No saved plan is required.";
 }
-window.refreshTracker=function(){if(typeof trackerAuth!=="undefined"&&!trackerAuth.ready)return;if(!document.getElementById("overlay").classList.contains("hidden"))return syncReminders(false);render();syncReminders(false);};
+let lastMembershipSignature="";
+function refreshMembershipDisplay(){
+ if(typeof trackerAuth==="undefined"||!trackerAuth.ready){lastMembershipSignature="";return}
+ const m=membershipState(),sig=m.kind+":"+m.ends;
+ if(sig===lastMembershipSignature)return;
+ lastMembershipSignature=sig;
+ const header=document.getElementById("proTop");
+ if(header)header.textContent=m.pro?"✦ "+membershipTitle():"✦ Try PRO";
+ if(typeof active!=="undefined"&&(active==="home"||(active==="settings"&&v2SettingsPage==="root")))render();
+ if(document.querySelector("#overlay:not(.hidden) .v2-membership"))membership();
+}
+if(typeof setInterval==="function")setInterval(refreshMembershipDisplay,1000);
+window.refreshTracker=function(){refreshMembershipDisplay();if(typeof trackerAuth!=="undefined"&&!trackerAuth.ready)return;if(!document.getElementById("overlay").classList.contains("hidden"))return syncReminders(false);render();syncReminders(false);};
 document.addEventListener("click",e=>{
  const button=e.target.closest("button");if(!button)return;
  if(button.hasAttribute("data-membership"))membership();

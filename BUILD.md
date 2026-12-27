@@ -1,6 +1,6 @@
 # Shanuuu’s Subscription Tracker — build and historical release notes
 
-> Historical version-specific instructions follow; pricing and Apple sign-in instructions below are archived, not current configuration. The latest published release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5), while main currently declares v1.4 (build 9). Do not build main expecting the v1.5 feature set. The repository is now public; the documented private-only release guard may prevent release publishing. Verify the current workflow and version metadata before distributing any build. Do not remove signing or secret protections.
+> Historical version-specific instructions follow; pricing and Apple sign-in instructions below are archived, not current configuration. The latest published release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5), and this reconciliation candidate restores the tagged v1.5 source (build 13) without changing the published release. The repository is now public; the documented private-only release guard may prevent release publishing. Verify the current workflow and version metadata before distributing any build. Do not remove signing or secret protections.
 
 - Home Screen name: Shanuuu’s
 - Bundle identifier: com.shanuuu.subscriptiontracker
@@ -14,7 +14,7 @@
 Open Shanuuu.xcodeproj in Xcode, or run `bash build-ipa.sh` on macOS. The IPA workflow is triggered on main pushes or manual dispatch, but its build and release jobs are restricted to private repositories and are skipped in this public repository. Use a valid signing certificate and provisioning profile in Feather. No signing credentials are stored here.
 
 ## Test
-Run `node tests/renewals.test.js`. Tests cover monthly/quarterly recurrence, leap dates, month-end clamping, cancellation, trial dates, membership pricing, and catalog size. On-device notification delivery and installation must still be tested.
+Run `node --test tests/*.test.js`. Tests cover monthly/quarterly recurrence, leap dates, month-end clamping, cancellation, trial dates, membership pricing, and catalog size. On-device notification delivery and installation must still be tested.
 
 ## Brand logo sources
 Simple Icons: https://github.com/simple-icons/simple-icons (CC0, individual marks may be subject to trademark rights).

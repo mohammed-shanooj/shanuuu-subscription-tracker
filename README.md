@@ -8,7 +8,7 @@
 
 A digital subscription management platform designed to bring clarity to recurring expenses, simplify membership organization and help individuals make more informed decisions about their digital services.
 
-[Website](https://shanuuu.xyz) · [Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) · [Documentation](BUILD.md) · [Roadmap](docs/ROADMAP.md)
+[Website](https://shanuuu.xyz) · [About & showcase](https://shanuuu.xyz/about.html) · [Privacy](https://shanuuu.xyz/privacy.html) · [Releases](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases) · [Documentation](BUILD.md) · [Roadmap](docs/ROADMAP.md)
 
 ![iOS](https://img.shields.io/badge/iOS-16%2B-111111?logo=apple)
 ![Status](https://img.shields.io/badge/status-active%20development-blue)
@@ -116,11 +116,11 @@ This section describes development principles rather than a formal privacy polic
 
 ## Project status
 
-This project is under active development. The latest published iOS release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5). Main currently declares v1.4 (build 9); the tagged release and main source must be reconciled before the next build. The IPA workflow is private-only and skips builds in this public repository. The v1.5 release notes describe Razorpay Test Mode only; production checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
+This project is under active development. The latest published iOS release is [v1.5 (build 13)](https://github.com/mohammed-shanooj/shanuuu-subscription-tracker/releases/tag/v1.5). This reconciliation candidate aligns the iOS source with v1.5 (build 13) while preserving main's project documentation; it does not publish a new release. The IPA workflow is private-only and skips builds in this public repository. The v1.5 release notes describe Razorpay Test Mode only; production checkout, cross-device synchronization and automatic subscription discovery should not be assumed available. Authentication and notifications require physical-device verification.
 
 ### Future direction
 
-The roadmap includes improvements to subscription entry and renewal reliability, mobile and web usability, authentication verification, secure synchronization research and evaluation of privacy-preserving subscription discovery. Payment integration must be validated before checkout is enabled. These are development objectives, not guaranteed release commitments.
+The roadmap includes improvements to subscription entry and renewal reliability, mobile and web usability, authentication verification, secure synchronization research and evaluation of privacy-preserving subscription discovery. Production payment integration must be validated before live checkout is enabled. These are development objectives, not guaranteed release commitments.
 
 ## Documentation
 
@@ -129,7 +129,7 @@ The roadmap includes improvements to subscription entry and renewal reliability,
 - [Development roadmap](docs/ROADMAP.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
-- [Privacy policy — initial iOS notice](PRIVACY.md)
+- [Privacy policy — iOS, Android and web](PRIVACY.md)
 
 ### Additional resources
 
