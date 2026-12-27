@@ -1,5 +1,5 @@
 "use strict";
-// Version 1.0. The native bridge is the only authority for account sessions.
+// Version 1.1. The native bridge is the only authority for account sessions.
 let v2SettingsPage="root", v2Plan=3, v2BillingMode="prepaid", feedbackDraft={category:"Feature",message:"",reply:""};
 const supportEmail="mohammedshanooj03@gmail.com";
 const v2Provider=u=>({google:"Google",github:"GitHub",email:"Email"}[u?.provider]||"Not available");
@@ -22,14 +22,17 @@ function v2Root(){
  v2Group("Preferences",v2Row("◷","Notifications","Renewal alerts and test reminder",'data-v2-page="notifications"')+v2Row("₹","Currency & access",data.currency+' · On-device storage','data-v2-page="preferences"')+v2Row("▤","Calendar export","Save the next 12 months",'id="exportCalendar"'))+
  v2Group("Manage subscriptions",v2Row("⊘","Cancel a subscription","Instructions for Google Play and direct purchases",'data-v2-page="cancel"')+v2Row("↶","Request a refund","Find the correct billing provider",'data-v2-page="refund"')+v2Row("↗","Open Google Play subscriptions","Manage Google Play purchases",'data-v2-action="apple"'))+
  v2Group("Your data",v2Row("↓","Backup & restore","Export or restore saved subscriptions",'data-v2-page="data"')+v2Row("◈","Privacy & account data","Download your details or request account deletion",'data-v2-page="privacy"'))+
+ v2Group("About",v2Row("◉","About Shanuuu’s","Product showcase and privacy policy",'data-v2-page="about"'))+
  v2Group("Help & support",v2Row("✎","Send feedback","Feature requests, bugs or other feedback",'data-v2-action="feedback"',"v2-help-row")+v2Row("✉","Contact Support",supportEmail,'data-support="support"',"v2-help-row")+v2Row("☆","Rate Shanuuu’s","Share your review with us",'data-v2-action="review"',"v2-review-row")+v2Row("↗","Invite friends","Share an invitation",'data-v2-action="invite"',"v2-invite-row"))+
- '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.0</span></div>';
+ '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.1</span></div>';
 }
 function v2Detail(label,value){return '<div class="v2-detail"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
 function settingsV2(){
  const u=trackerAuth.user;
  if(!u)return "";
  switch(v2SettingsPage){
+ case "about":return v2Header("About Shanuuu’s","One place for every subscription.")+
+ '<section class="v2-info-card"><img width="64" height="64" src="icon-192.png" alt=""><h2>Shanuuu’s Subscription Tracker</h2><p>Manifest Studios LTZ · Android V1.1</p><p>Track renewals, prepaid plans and trials. Android records remain local; export and restore a file to transfer plans.</p><p><a href="https://shanuuu.firmseal128.chatgpt.site/about">App showcase and website</a></p><p><a href="https://shanuuu.firmseal128.chatgpt.site/privacy">Privacy policy V1.1</a></p><p><a href="https://github.com/mohammed-shanooj/shanuuu-subscription-tracker">Project on GitHub</a></p></section>';
  case "account":return v2Header("Your account","Manage your personal information.")+v2AccountTile(u)+
  v2Group("Account information",v2Detail("Email",u.email)+v2Detail("Member ID",u.memberId||"Loading member ID…")+v2Detail("Signed in with",v2Provider(u)))+
  v2Group("Personal data & privacy",v2Row("↓","Download your data","Export an account-data JSON file",'data-v2-action="accountExport"')+v2Row("!","Danger zone","Request deletion of your account",'data-v2-page="danger"',"v2-danger"))+
@@ -128,7 +131,7 @@ const v2Info={
  restore:["Restore purchases","Real purchase restoration is not active. Use Refresh test payments and Check payment in the membership screen to restore test status."],
  redeem:["Redeem code","Voucher redemption is not available until a secure membership and payment service is configured."],
  terms:["Membership terms","The app tracks subscriptions and reminder dates. All current features are free. New 30-day Plus trial activations will require a disclosed refundable ₹1 verification payment and verified server entitlement. No automatic paid renewal. Existing free trials retain their original end date. Third-party services are managed separately."],
- privacy:["Privacy information","Supabase verifies your account. Subscription records and local profile changes are stored on this device. You can export your data or contact support to request deletion."]
+ privacy:["Privacy information","Supabase verifies your account. Subscription records and local profile changes are stored on this device. You can export your data or contact support to request deletion. Read the Privacy Policy from the About section."]
 };
 document.addEventListener("click", e=>{
  const b=e.target.closest("button");if(!b||!trackerAuth.ready)return;
