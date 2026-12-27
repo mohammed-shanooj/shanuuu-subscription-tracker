@@ -22,6 +22,7 @@ function v2Root(){
  v2Group("Preferences",v2Row("◷","Notifications","Renewal alerts and test reminder",'data-v2-page="notifications"')+v2Row("₹","Currency & access",data.currency+' · On-device storage','data-v2-page="preferences"')+v2Row("▤","Calendar export","Save the next 12 months",'id="exportCalendar"'))+
  v2Group("Manage subscriptions",v2Row("⊘","Cancel a subscription","Instructions for Apple and direct purchases",'data-v2-page="cancel"')+v2Row("↶","Request a refund","Find the correct billing provider",'data-v2-page="refund"')+v2Row("↗","Open Apple Subscriptions","Manage App Store purchases",'data-v2-action="apple"'))+
  v2Group("Your data",v2Row("↓","Backup & restore","Export or restore saved subscriptions",'data-v2-page="data"')+v2Row("◈","Privacy & account data","Download your details or request account deletion",'data-v2-page="privacy"'))+
+ v2Group("About",v2Row("◉","About Shanuuu’s","Product showcase, website and privacy policy",'data-v2-page="about"'))+
  v2Group("Help & support",v2Row("✎","Send feedback","Feature requests, bugs or other feedback",'data-v2-action="feedback"',"v2-help-row")+v2Row("✉","Contact Support",supportEmail,'data-support="support"',"v2-help-row")+v2Row("☆","Rate Shanuuu’s","Share your review with us",'data-v2-action="review"',"v2-review-row")+v2Row("↗","Invite friends","Share an invitation",'data-v2-action="invite"',"v2-invite-row"))+
  '<div class="v2-footer"><img src="icon-192.png" alt=""><strong>Shanuuu’s</strong><span>Subscription Tracker · Version 1.6</span></div>';
 }
@@ -30,6 +31,8 @@ function settingsV2(){
  const u=trackerAuth.user;
  if(!u)return "";
  switch(v2SettingsPage){
+ case "about":return v2Header("About Shanuuu’s","One place for every subscription.")+
+ '<section class="v2-info-card v2-about"><div class="v2-about-brand"><img src="icon-192.png" alt=""><div><h2>Shanuuu’s Subscription Tracker</h2><p>Manifest Studios LTZ</p></div></div><img class="v2-showcase" src="showcase.png" alt="Earlier iPhone interface showcase with sign-in, saved plans, dashboard, calendar and membership options"><p class="tiny">Illustration of an earlier build. Membership pricing is developmental; live billing is not available.</p><p>Track recurring payments, prepaid plans, free offers and renewal dates. Current native records remain on this device; export a backup to transfer your plans.</p><a class="primary v2-wide" href="https://shanuuu.xyz/about.html" target="_blank" rel="noopener noreferrer">Official website and showcase</a><a class="secondary v2-wide" href="https://shanuuu.xyz/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a><a class="secondary v2-wide" href="https://github.com/mohammed-shanooj/shanuuu-subscription-tracker" target="_blank" rel="noopener noreferrer">Project on GitHub</a></section>';
  case "account":return v2Header("Your account","Manage your personal information.")+v2AccountTile(u)+
  v2Group("Account information",v2Detail("Email",u.email)+v2Detail("Member ID",u.memberId||"Loading member ID…")+v2Detail("Signed in with",v2Provider(u)))+
  v2Group("Personal data & privacy",v2Row("↓","Download your data","Export an account-data JSON file",'data-v2-action="accountExport"')+v2Row("!","Danger zone","Request deletion of your account",'data-v2-page="danger"',"v2-danger"))+

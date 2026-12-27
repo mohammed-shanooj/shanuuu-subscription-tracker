@@ -1,5 +1,5 @@
 /* Subledger offline app shell. Subscription records remain in localStorage. */
-const CACHE = "subledger-shell-v16";
+const CACHE = "subledger-shell-about-preview-v1";
 const BASE = new URL("./", self.location.href);
 const files = [
   ["./", /text\/html/i],
@@ -14,7 +14,8 @@ const files = [
   ["./features.js", /javascript|ecmascript/i],
   ["./manifest.webmanifest", /json|manifest/i],
   ["./icon-192.png", /image\/png/i],
-  ["./icon-512.png", /image\/png/i]
+  ["./icon-512.png", /image\/png/i],
+  ["./showcase.png", /image\/png/i]
 ].map(([path, type]) => ({url: new URL(path, BASE).href, type}));
 const allowed = new Set(files.map(file => file.url));
 const shell = files[0].url;
