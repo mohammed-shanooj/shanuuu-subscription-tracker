@@ -1,0 +1,27 @@
+name: Validate iOS V1.6 preview (no release)
+on:
+  push:
+    branches: ["fix/ios-v1.6-add-plan"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/fix/ios-v1.6-add-plan'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run regression tests
+        run: node --test tests/*.test.js
+      - name: Build unsigned device IPA
+        run: |
+          bash build-ipa.sh
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/device/Shanuuu.app/Info.plist)" = "1.6"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/device/Shanuuu.app/Info.plist)" = "14"
+      - name: Verify archive
+        run: |
+          unzip -t build/Shanuuu_Subscription_Tracker_v1.6.ipa
+          shasum -a 256 build/Shanuuu_Subscription_Tracker_v1.6.ipa
