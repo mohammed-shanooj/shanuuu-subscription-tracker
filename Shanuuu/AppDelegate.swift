@@ -892,6 +892,55 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         }
     }
 
+    // Draft endpoint remains unavailable until the backend has passed isolated-user security QA.
+    private func deletionAction(_ action: String, code: String? = nil) {
+        guard let session = activeSession, let config = authConfig, let base = config.base,
+              let url = URL(string:"/functions/v1/account-deletion",relativeTo:base)?.absoluteURL,
+              url.host == base.host, !authBusy, !profileBusy, !billingBusy, !cloudBusy else { return }
+        let epoch = authEpoch
+        if action == "confirm" {
+            guard let code = code, code.range(of:"^[0-9]{6,10}$",options:.regularExpression) != nil else { alert("Invalid code","Enter the emailed verification code."); return }
+        }
+        profileBusy = true
+        Task { @MainActor in
+            defer { if authEpoch == epoch { profileBusy = false } }
+            do {
+                let fresh = try await refreshVerifiedAccount(session.id,epoch:epoch)
+                var request = URLRequest(url:url,timeoutInterval:30)
+                request.httpMethod = "POST"
+                request.setValue(config.publishableKey,forHTTPHeaderField:"apikey")
+                request.setValue("Bearer "+fresh.access,forHTTPHeaderField:"Authorization")
+                request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+                var body: [String:Any] = ["action":action]
+                if let code = code { body["code"] = code; body["confirmation"] = "DELETE" }
+                request.httpBody = try JSONSerialization.data(withJSONObject:body)
+                let (bytes,response) = try await authHTTP.data(for:request)
+                guard authEpoch == epoch, activeSession?.id == session.id else { return }
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                      let result = try JSONSerialization.jsonObject(with:bytes) as? [String:Any] else {
+                    throw AuthFailure("Online deletion is not available or verification failed. Use Contact Support if necessary.")
+                }
+                if action == "request", result["code_sent"] as? Bool == true {
+                    let prompt = UIAlertController(title:"Verify account deletion",message:"Enter the email verification code. Deletion is permanent, removes your cloud records, and does not cancel external subscriptions. Export your backup first.",preferredStyle:.alert)
+                    prompt.addTextField { field in field.placeholder = "Email code"; field.keyboardType = .numberPad; field.textContentType = .oneTimeCode }
+                    prompt.addAction(UIAlertAction(title:"Cancel",style:.cancel))
+                    prompt.addAction(UIAlertAction(title:"Delete my account",style:.destructive) { [weak self, weak prompt] _ in
+                        guard let self = self, self.authEpoch == epoch, let code = prompt?.textFields?.first?.text else { return }
+                        self.deletionAction("confirm",code:code)
+                    })
+                    self.present(prompt,animated:true)
+                } else if action == "confirm", result["deleted"] as? Bool == true {
+                    let d = UserDefaults.standard, id = session.id, profile = profileKey(id)
+                    for key in d.dictionaryRepresentation().keys where key == profile || key.hasPrefix(profile+".") || key == recordsKey+"."+id || key == trialKey+"."+id || key == "shanuuu.test.checkout."+id { d.removeObject(forKey:key) }
+                    clearAccount()
+                    authReply(["event":"signedOut","message":"Your account and cloud records were deleted. Copies on other devices or exports may remain."])
+                } else { throw AuthFailure("The account service did not confirm the action.") }
+            } catch {
+                if authEpoch == epoch { alert("Account deletion",(error as? AuthFailure)?.message ?? "Request failed. Do not assume your account was deleted. Contact Support.") }
+            }
+        }
+    }
+
     private func settingsAction(_ body: [String: Any]) {
         guard let session = activeSession, let action = body["action"] as? String else { return }
         switch action {
@@ -905,6 +954,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             composeSupport(subject: "Shanuuu’s – " + category, body: message + (reply.isEmpty ? "" : "\n\nReply email: " + reply))
         case "cloudInspect", "cloudUpload", "cloudRestore":
             cloudAction(action,body:body)
+        case "deleteOnline":
+            deletionAction("request")
         case "deleteRequest":
             composeSupport(subject: "Shanuuu’s – Account deletion request", body: "Please delete my account.\nAccount email: " + session.email + "\nMember ID: " + session.id + "\nI understand support will verify my identity before deletion.")
         case "accountExport":
