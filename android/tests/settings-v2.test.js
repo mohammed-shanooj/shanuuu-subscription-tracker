@@ -55,3 +55,13 @@ assert.equal(run('membershipTitle()'),"Free plan");
 console.log("v2 settings, membership, bridge gating and no-guest checks passed (mock only).");
 
 assert.ok(run('v2SettingsPage="about";settingsV2()').includes("https://shanuuu.xyz/privacy"));
+
+const deletionPage=run('v2SettingsPage="danger";settingsV2()');
+assert.match(deletionPage,/data-v2-action="deleteRequest"/);
+assert.doesNotMatch(deletionPage,/deleteOnline|Verify online deletion/);
+assert.match(deletionPage,/id="clearData"/);
+assert.match(deletionPage,/id="exportData"/);
+const priorCalls=calls.length;
+run('trackerAuth.ready=true;v2Native("deleteRequest")');
+assert.equal(calls.length,priorCalls+1);assert.equal(calls.at(-1).action,"deleteRequest");
+console.log("Account deletion remains support-only; local backup and clearing controls unchanged.");
