@@ -1,0 +1,71 @@
+Maintenance update, 28 December 2026: Static SVG source references from Simple Icons (collection CC0; individual marks may carry independent brand restrictions). Parent-brand marks identify related products, not exact service wordmarks. No new endorsement is implied.
+zoho: https://github.com/simple-icons/simple-icons/blob/develop/icons/zoho.svg (blob f717b968d3255699ca784fda229f427b6ddc2e19) — Zoho Workplace, Zoho One, Zoho CRM, Zoho Books, Zoho WorkDrive, Zoho Vault
+huggingface: https://github.com/simple-icons/simple-icons/blob/develop/icons/huggingface.svg (blob dd2db93b2dedc1d3f707871676828afc281dfb0b) — Hugging Face Pro
+samsung: https://github.com/simple-icons/simple-icons/blob/develop/icons/samsung.svg (blob 627cbf2c117a399bd966bbaced725369bd5b392f) — Samsung Cloud
+sony: https://github.com/simple-icons/simple-icons/blob/develop/icons/sony.svg (blob 38d17e13dc12ae86b00d3d72aee358bd4f0d5ef9) — SonyLIV, Sony Sports Network
+uber: https://github.com/simple-icons/simple-icons/blob/develop/icons/uber.svg (blob 08e1bbb201e66a583fd7236d93684820f7752a0f) — Uber One
+tinder: https://github.com/simple-icons/simple-icons/blob/develop/icons/tinder.svg (blob 193bdf099219295e741c0c7e28b843c2a886c070) — Tinder Gold
+meta: https://github.com/simple-icons/simple-icons/blob/develop/icons/meta.svg (blob d9a1631d1a704ffa2d0c7dd79eb5270e4a8f2dca) — Meta Verified
+mullvad: https://github.com/simple-icons/simple-icons/blob/develop/icons/mullvad.svg (blob fadf2b52e0a58551cdfea52ec121c107a0e84714) — Mullvad VPN
+coda: https://github.com/simple-icons/simple-icons/blob/develop/icons/coda.svg (blob 5d061565c97b6505f93495bac80e3cab4705855b) — Coda
+obsidian: https://github.com/simple-icons/simple-icons/blob/develop/icons/obsidian.svg (blob fc35287f3ab72413672fb9c2e96d737f75540d90) — Obsidian Sync, Obsidian Publish
+logseq: https://github.com/simple-icons/simple-icons/blob/develop/icons/logseq.svg (blob e1b6ce1d4b7d904ad9445c833f31fc23e7d7fe25) — Logseq Sync
+line: https://github.com/simple-icons/simple-icons/blob/develop/icons/line.svg (blob 9e4dc98c2c5180f597cbeb938ee8eb9fb72e8766) — LINE MUSIC
+nba: https://github.com/simple-icons/simple-icons/blob/develop/icons/nba.svg (blob 64aa09553705eaa05da6cec6a611d3b1273438f8) — NBA League Pass
+mlb: https://github.com/simple-icons/simple-icons/blob/develop/icons/mlb.svg (blob 01bf2764f3b54db92cc99c594df07cb95f2c02f4) — MLB.TV
+nhl: https://github.com/simple-icons/simple-icons/blob/develop/icons/nhl.svg (blob 7703bde4e631fc37a59810d817c7383afe00ecd1) — NHL.TV
+f1: https://github.com/simple-icons/simple-icons/blob/develop/icons/f1.svg (blob 01e05d307f01cb763f9682bb490bbabe5c0a4715) — F1 TV
+wwe: https://github.com/simple-icons/simple-icons/blob/develop/icons/wwe.svg (blob 79ed5b165a7ddf58753cfd3bf366b0e12f726d26) — WWE Network
+raycast: https://github.com/simple-icons/simple-icons/blob/develop/icons/raycast.svg (blob 9e69b8d9bf6cd4325ba8e2c8f4e82de8e85977ce) — Raycast Pro
+alfred: https://github.com/simple-icons/simple-icons/blob/develop/icons/alfred.svg (blob 67ec41e782d3ab5b5bd15663c704976535495d24) — Alfred Powerpack
+hey: https://github.com/simple-icons/simple-icons/blob/develop/icons/hey.svg (blob 4f458716a6db92d73f1772438af367759b3fb411) — HEY
+ghost: https://github.com/simple-icons/simple-icons/blob/develop/icons/ghost.svg (blob d53466b0adcb9f9860c51d4ddd698cf49dd59060) — Ghost
+make: https://github.com/simple-icons/simple-icons/blob/develop/icons/make.svg (blob 1365fe619bbdcea24887777659e0f3ac954bf6ca) — Make
+n8n: https://github.com/simple-icons/simple-icons/blob/develop/icons/n8n.svg (blob 8d8e322c518800c8aea7462159ac4055da867b92) — n8n Cloud
+mistralai: https://github.com/simple-icons/simple-icons/blob/develop/icons/mistralai.svg (blob 6388f65a6885c3a82e63b3794b9c7fd87209e6a9) — Mistral Le Chat
+kimi: https://github.com/simple-icons/simple-icons/blob/develop/icons/kimi.svg (blob 815a87a0ed7017c55029d233e9045b38afc92c07) — Kimi
+freepik: https://github.com/simple-icons/simple-icons/blob/develop/icons/freepik.svg (blob d1b98f246319b0b36ef096f132f45e6a8bfbeb7a) — Freepik AI
+davinciresolve: https://github.com/simple-icons/simple-icons/blob/develop/icons/davinciresolve.svg (blob a5d5d340306d6422119905b079be0756f0a1229b) — DaVinci Resolve Studio
+wordpress: https://github.com/simple-icons/simple-icons/blob/develop/icons/wordpress.svg (blob 08ecac100f6acaf579e5d5e23461fb0783bd9f32) — WordPress.com
+blender: https://github.com/simple-icons/simple-icons/blob/develop/icons/blender.svg (blob 511377f4528f0cfc9a4ca0b71b3dfa511a5b3408) — Blender Studio
+autodesk: https://github.com/simple-icons/simple-icons/blob/develop/icons/autodesk.svg (blob d767acc11c3e5365da001face78f2a6e686e595a) — Autodesk Fusion
+gitlab: https://github.com/simple-icons/simple-icons/blob/develop/icons/gitlab.svg (blob e4a29630f90143d1ea8f97d3d7c9cd708ec18d90) — GitLab Premium
+windsurf: https://github.com/simple-icons/simple-icons/blob/develop/icons/windsurf.svg (blob bb77fc9348b554f5bccc2494ce12c264c3ae2da7) — Windsurf
+v0: https://github.com/simple-icons/simple-icons/blob/develop/icons/v0.svg (blob bba0ff366e7683742b9d84a0ead2b2b49254cfaf) — v0
+rapid: https://github.com/simple-icons/simple-icons/blob/develop/icons/rapid.svg (blob 9bfa35c29b3400c8b514f6d8dd5455651d4f83c6) — RapidAPI
+npm: https://github.com/simple-icons/simple-icons/blob/develop/icons/npm.svg (blob e04468d9ed4d4e18cb8673eb0f9b6f483b4f13b5) — NPM Pro
+render: https://github.com/simple-icons/simple-icons/blob/develop/icons/render.svg (blob 34d7d34860ee073c7b58713904fad50f61a27b92) — Render
+railway: https://github.com/simple-icons/simple-icons/blob/develop/icons/railway.svg (blob 928075623a4f1055608a7c4c251b402ac799f4c0) — Railway
+mongodb: https://github.com/simple-icons/simple-icons/blob/develop/icons/mongodb.svg (blob a4c8174865eb75fcc99db14a78630b4a9e374d3c) — MongoDB Atlas
+wolfram: https://github.com/simple-icons/simple-icons/blob/develop/icons/wolfram.svg (blob 1b2aecb5603514af828e986028877d45bac458ce) — Wolfram Alpha Pro
+oreilly: https://github.com/simple-icons/simple-icons/blob/develop/icons/oreilly.svg (blob 530f60057eda2fb634f1e3ea3e7b41dfbe4da54f) — O’Reilly Learning
+leetcode: https://github.com/simple-icons/simple-icons/blob/develop/icons/leetcode.svg (blob 4f4ba3cf18b73cf8ad329f006002a230f232d42a) — LeetCode Premium
+byjus: https://github.com/simple-icons/simple-icons/blob/develop/icons/byjus.svg (blob c65f64a978110691af05af88ecd2f3f598a4ddae) — BYJU’S
+vk: https://github.com/simple-icons/simple-icons/blob/develop/icons/vk.svg (blob 2eed8993d5dc9e38cd0052c747f9cdfc66d8f8aa) — VK Music
+pocketcasts: https://github.com/simple-icons/simple-icons/blob/develop/icons/pocketcasts.svg (blob fb3308857650895ce648ba8fff685fe1600af250) — Pocket Casts Plus
+overcast: https://github.com/simple-icons/simple-icons/blob/develop/icons/overcast.svg (blob d06f06f4a323be5f12f28797f2ed85a6c2a3c97b) — Overcast Premium
+bandlab: https://github.com/simple-icons/simple-icons/blob/develop/icons/bandlab.svg (blob 4347fd24b07bba51323868b3e6bd053ac73dcff3) — BandLab Membership
+cryptomator: https://github.com/simple-icons/simple-icons/blob/develop/icons/cryptomator.svg (blob 98f2b66e77073a27ae986db7a58e7b3cbc89ae5f) — Cryptomator Hub
+baidu: https://github.com/simple-icons/simple-icons/blob/develop/icons/baidu.svg (blob d3e659695e0b959e64824454654159ff04e657e4) — Baidu Wangpan
+alibabacloud: https://github.com/simple-icons/simple-icons/blob/develop/icons/alibabacloud.svg (blob e0a1e9d1f9ae85be73427bd64d61e1fc7189be9f) — Alibaba Cloud Drive
+huawei: https://github.com/simple-icons/simple-icons/blob/develop/icons/huawei.svg (blob 0c72bab82edfc97cb2e8b885c40b63910ffd3e61) — Huawei Mobile Cloud
+oneplus: https://github.com/simple-icons/simple-icons/blob/develop/icons/oneplus.svg (blob 11c3131adb7b4c5dd526f992741a88515151d6e1) — OnePlus Cloud
+oppo: https://github.com/simple-icons/simple-icons/blob/develop/icons/oppo.svg (blob b886af3e7c4fa33feb731feb230b84da8f07a11d) — OPPO Cloud
+xiaomi: https://github.com/simple-icons/simple-icons/blob/develop/icons/xiaomi.svg (blob f08eae5bda750bd8d89fa629fd74598e6287151d) — Xiaomi Cloud
+synology: https://github.com/simple-icons/simple-icons/blob/develop/icons/synology.svg (blob dd2aa9af792b52eeecca0491e0e1a555c7252d47) — Synology C2
+qnap: https://github.com/simple-icons/simple-icons/blob/develop/icons/qnap.svg (blob 1abe1b4733892b0ce6a3404d1877441ae0014050) — QNAP myQNAPcloud
+flickr: https://github.com/simple-icons/simple-icons/blob/develop/icons/flickr.svg (blob a7ed3f6cbfe2800f2c64f47cc1ed5054fe101011) — Flickr Pro
+ente: https://github.com/simple-icons/simple-icons/blob/develop/icons/ente.svg (blob ed676426c00983d9009fce85e37e25dacc4e502a) — Ente Photos
+immich: https://github.com/simple-icons/simple-icons/blob/develop/icons/immich.svg (blob 48e239e3ad92e3cfab03ecf6bbfa81ec8cf121d0) — Immich Cloud
+adblockplus: https://github.com/simple-icons/simple-icons/blob/develop/icons/adblockplus.svg (blob c0c0e65b64c9d43b30120acdc404c23c8555153c) — Adblock Plus Premium
+duckduckgo: https://github.com/simple-icons/simple-icons/blob/develop/icons/duckduckgo.svg (blob 7b51a80e84bb05d41c4e64e2260b7042582f8286) — DuckDuckGo Privacy Pro
+yubico: https://github.com/simple-icons/simple-icons/blob/develop/icons/yubico.svg (blob 6138152871bcaf27c35fe00ab150ddf0714d0e71) — Yubico Authenticator
+mcafee: https://github.com/simple-icons/simple-icons/blob/develop/icons/mcafee.svg (blob f10cab7df5b31649e2e0e35030206160e886e8fb) — McAfee Secure VPN, McAfee Total Protection
+swiggy: https://github.com/simple-icons/simple-icons/blob/develop/icons/swiggy.svg (blob 1938e48aa793367e5dd7253ecab86f04a26145fe) — Swiggy One
+zomato: https://github.com/simple-icons/simple-icons/blob/develop/icons/zomato.svg (blob c0beddeb1a86e2ee1380a0f8b3c8673af7d1cd34) — Zomato Gold
+bookingdotcom: https://github.com/simple-icons/simple-icons/blob/develop/icons/bookingdotcom.svg (blob 59073014a65cf3c83c0594cc4f3be43e1d1d6d17) — Booking.com Genius
+expedia: https://github.com/simple-icons/simple-icons/blob/develop/icons/expedia.svg (blob 48e3b4f70a48ab4a520ca2e7dec74f14601b7098) — Expedia One Key
+marriott: https://github.com/simple-icons/simple-icons/blob/develop/icons/marriott.svg (blob baab3051e5ee0c64413661e0a2dfb427ad4e5943) — Marriott Bonvoy
+hilton: https://github.com/simple-icons/simple-icons/blob/develop/icons/hilton.svg (blob de08e17da4486da6b3b0c7bfe7bc1a078f3b7111) — Hilton Honors
+revolut: https://github.com/simple-icons/simple-icons/blob/develop/icons/revolut.svg (blob 7b1d84c54e05ae60b4cf83ea40b74347fad1f132) — Revolut Premium, Revolut Metal
+Parent aliases to already bundled marks: Airtel Xstream Play -> si-airtel, Disney+ Hotstar -> di-disney-plus, DisneyLife -> di-disney-plus, Docker Hub -> si-docker, Unacademy UPSC -> si-unacademy, Airtel Cloud -> si-airtel, Avira Phantom VPN -> si-avira, Bitdefender VPN -> si-bitdefender, Kaspersky VPN -> si-kaspersky, Avast SecureLine VPN -> si-avast, Cloudflare WARP+ -> si-cloudflare, Airtel Digital TV -> si-airtel, Google AI Pro -> google, Google AI Ultra -> google, Copilot Pro -> microsoftcopilot, OneNote -> microsoft, Microsoft 365 -> microsoft, AWS -> di-amazon, AWS Backup -> di-amazon, Azure Blob Storage -> microsoft, JioSaavn -> jio, JioCloud -> jio, JioAICloud -> jio, JioMart -> jio, Google Family Link -> google, Lightroom Classic -> di-adobe, DALL-E -> chatgpt
