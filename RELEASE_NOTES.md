@@ -48,3 +48,8 @@ Unsigned ARM64 iOS IPA. Sign with Feather using the same compatible signing iden
 
 ## 1.8.1 — private patch
 - Removed the automated online account-deletion option and native endpoint integration. Account-deletion requests remain available through verified support. Cloud backup, local record clearing and existing accounts are unchanged.
+
+## iOS 1.9 / build 18 — private layout and reminder preview
+- Removed Scan & import tab, banner, parser and native screenshot recognition; manual JSON backups and profile photo selection remain available.
+- Monthly estimate and Upcoming dates appear immediately beneath membership; Add plan is centered beneath the filtered list. Currency totals remain separated.
+- Added repair reminders, next queued time and more reliable catch-up for missed imminent alerts. Device notification permissions and delivery policies still apply.
