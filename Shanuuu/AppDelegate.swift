@@ -803,9 +803,22 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     }
     private var cloudSnapshot: CloudSnapshot?
     private var cloudBusy = false
-    private func cloudReply(_ status: String, account: String, checked: Bool = false, hasCloud: Bool = false) {
+    private func cloudPrefs(_ account: String) -> String { "shanuuu.cloud." + account }
+    private func cloudDigest(_ raw: String?) -> String {
+        SHA256.hash(data: Data((raw ?? "null").utf8)).map { String(format:"%02x",$0) }.joined()
+    }
+    private func cloudBaseline(_ account: String) -> [String:Any] {
+        UserDefaults.standard.dictionary(forKey:cloudPrefs(account)+".baseline") ?? [:]
+    }
+    private func setCloudBaseline(_ account: String, raw: String?, revision: Int64, count: Int) {
+        UserDefaults.standard.set(["digest":cloudDigest(raw),"revision":revision,"count":count],forKey:cloudPrefs(account)+".baseline")
+    }
+    private func cloudReply(_ status: String, account: String, action: String, checked: Bool = false, hasCloud: Bool = false, busy: Bool = false, raw: String? = nil, revision: Int64? = nil, count: Int = 0, demo: Bool = false, remoteCount: Int = 0, remoteDemo: Bool = false) {
         guard activeSession?.id == account else { return }
-        web.callAsyncJavaScript("window.receiveNativeCloud(result);", arguments: ["result": ["accountID":account,"status":status,"checked":checked,"hasCloud":hasCloud]], in: nil, in: .page, completionHandler: nil)
+        let baseline=cloudBaseline(account)
+        let result: [String:Any] = ["accountID":account,"status":status,"action":action,"checked":checked,"hasCloud":hasCloud,"busy":busy,
+          "autoEnabled":UserDefaults.standard.bool(forKey:cloudPrefs(account)+".enabled"),"baselineDigest":baseline["digest"] ?? NSNull(),"baselineRevision":baseline["revision"] ?? NSNull(),"baselineCount":baseline["count"] ?? 0,"localDigest":cloudDigest(raw),"remoteRevision":revision.map{ $0 as Any } ?? NSNull(),"localCount":count,"demo":demo,"remoteCount":remoteCount,"remoteDemo":remoteDemo]
+        web.callAsyncJavaScript("window.receiveNativeCloud(result);", arguments: ["result":result], in: nil, in: .page, completionHandler: nil)
     }
     private func cloudCall(_ session: AccountSession, method: String = "GET", revision: Int64? = nil, payload: [String: Any]? = nil) async throws -> [[String: Any]] {
         guard let config = authConfig, let base = config.base,
@@ -840,54 +853,74 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         return rows
     }
     private func cloudAction(_ action: String, body: [String: Any]) {
-        guard let session = activeSession, let localKey = scopedRecordsKey, !cloudBusy, !authBusy, !profileBusy else { return }
-        let epoch = authEpoch, account = session.id, d = UserDefaults.standard
-        let raw = d.string(forKey:localKey)
-        let previous = cloudSnapshot
-        cloudBusy = true; profileBusy = true
-        cloudReply("Checking account cloud backup…",account:account)
+        guard let session=activeSession, let localKey=scopedRecordsKey, !cloudBusy, !authBusy, !profileBusy else { return }
+        let epoch=authEpoch, account=session.id, d=UserDefaults.standard, prefs=cloudPrefs(account)
+        let enabled=d.bool(forKey:prefs+".enabled")
+        if action == "cloudAuto" {
+            let wanted=body["enabled"] as? Bool == true
+            if wanted && cloudBaseline(account)["digest"] == nil {
+                cloudReply("First compare and manually upload or restore a copy; then enable sync.",account:account,action:action)
+                return
+            }
+            d.set(wanted,forKey:prefs+".enabled")
+            cloudReply(wanted ? "Automatic sync enabled while the app is open." : "Automatic sync disabled; your copies remain unchanged.",account:account,action:action)
+            return
+        }
+        if action == "cloudPoll" && !enabled {
+            cloudReply("Automatic sync is off. Compare copies to begin.",account:account,action:action)
+            return
+        }
+        let raw=d.string(forKey:localKey), previous=cloudSnapshot
+        let local=raw.flatMap{$0.data(using:.utf8)}.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]} ?? ["items":[],"currency":"INR","demo":false]
+        let localCount=(local["items"] as? [[String:Any]])?.count ?? 0, demo=local["demo"] as? Bool == true
+        cloudBusy=true; profileBusy=true
+        cloudReply("Checking account cloud backup…",account:account,action:action,busy:true)
         Task { @MainActor in
-            defer { if authEpoch == epoch { cloudBusy = false; profileBusy = false } }
+            defer { if authEpoch == epoch { cloudBusy=false; profileBusy=false } }
             do {
-                // Freshly verified account and rotation serialized with other profile actions.
-                let fresh = try await refreshVerifiedAccount(account,epoch:epoch)
-                let rows = try await cloudCall(fresh)
-                guard authEpoch == epoch, activeSession?.id == account, d.string(forKey:localKey) == raw else { throw AuthFailure("Local records or account changed. Compare again.") }
-                let row = rows.first, revision = (row?["revision"] as? NSNumber)?.int64Value
-                let remote = row?["payload"] as? [String:Any]
-                if row != nil && (revision == nil || remote == nil) { throw AuthFailure("Invalid cloud copy. Local records preserved.") }
-                let local = raw.flatMap { $0.data(using:.utf8) }.flatMap { try? JSONSerialization.jsonObject(with:$0) as? [String:Any] } ?? ["items":[],"currency":"INR","demo":false]
-                let localCount = (local["items"] as? [[String:Any]])?.count ?? 0
-                if action == "cloudInspect" {
-                    cloudSnapshot = CloudSnapshot(account:account,raw:raw,revision:revision,payload:remote)
-                    let cloudCount = (remote?["items"] as? [[String:Any]])?.count ?? 0
-                    cloudReply("iPhone: \(localCount) plans. " + (remote == nil ? "No cloud copy." : "Cloud: \(cloudCount) plans (revision \(revision ?? 0)).") + " Choose only after backing up.",account:account,checked:true,hasCloud:remote != nil)
+                let fresh=try await refreshVerifiedAccount(account,epoch:epoch)
+                let rows=try await cloudCall(fresh)
+                guard authEpoch==epoch, activeSession?.id==account, d.string(forKey:localKey)==raw else { throw AuthFailure("Local records or account changed. Compare again.") }
+                let row=rows.first, revision=(row?["revision"] as? NSNumber)?.int64Value, remote=row?["payload"] as? [String:Any]
+                if row != nil && (revision == nil || revision! < 1 || remote?["items"] as? [[String:Any]] == nil) { throw AuthFailure("Invalid cloud copy. Local records preserved.") }
+                if action=="cloudInspect" || action=="cloudPoll" {
+                    cloudSnapshot=CloudSnapshot(account:account,raw:raw,revision:revision,payload:remote)
+                    let cloudCount=(remote?["items"] as? [[String:Any]])?.count ?? 0
+                    cloudReply("iPhone: \(localCount) plans. " + (remote == nil ? "No cloud copy." : "Cloud: \(cloudCount) plans (revision \(revision ?? 0))."),account:account,action:action,checked:true,hasCloud:remote != nil,raw:raw,revision:revision,count:localCount,demo:demo,remoteCount:cloudCount,remoteDemo:remote?["demo"] as? Bool == true)
                     return
                 }
-                cloudSnapshot = nil
-                guard let previous = previous, previous.account == account, previous.raw == raw, previous.revision == revision else {
-                    throw AuthFailure("Copies changed since comparing. Compare both copies again.")
+                cloudSnapshot=nil
+                guard let previous=previous, previous.account==account, previous.raw==raw, previous.revision==revision, NSDictionary(dictionary:previous.payload ?? [:]).isEqual(to:remote ?? [:]) else { throw AuthFailure("Copies changed since comparing. Compare both copies again.") }
+                // Native guard independently checks the opt-in and last successful sync.
+                if body["automatic"] as? Bool == true {
+                    let b=cloudBaseline(account)
+                    guard d.bool(forKey:prefs+".enabled"), let baselineDigest=b["digest"] as? String, let baselineRevision=(b["revision"] as? NSNumber)?.int64Value, let revision=revision, !demo else { throw AuthFailure("Automatic sync paused. Compare again.") }
+                    let localChanged=cloudDigest(raw) != baselineDigest, remoteChanged=revision != baselineRevision
+                    let previousCount=(b["count"] as? NSNumber)?.intValue ?? 0
+                    let remoteCount=(remote?["items"] as? [[String:Any]])?.count ?? 0
+                    guard remote?["demo"] as? Bool != true, !(remoteChanged && previousCount>0 && remoteCount==0) else { throw AuthFailure("Cloud copy cleared or contains sample plans. Compare again.") }
+                    guard (action=="cloudUpload" && localChanged && !remoteChanged && !(previousCount>0 && localCount==0)) || (action=="cloudRestore" && !localChanged && remoteChanged && revision>baselineRevision) else { throw AuthFailure("Sync conflict. Compare and review both copies.") }
                 }
-                if action == "cloudUpload" {
-                    guard local["demo"] as? Bool != true, local["items"] is [[String:Any]] else { throw AuthFailure("Sample or invalid records cannot be uploaded.") }
-                    let updated = try await cloudCall(fresh,method:revision == nil ? "POST" : "PATCH",revision:revision,payload:local)
-                    guard authEpoch == epoch, activeSession?.id == account else { return }
-                    guard updated.count == 1 else { throw AuthFailure("A cloud copy changed. No overwrite was made; compare again.") }
-                    cloudReply("Cloud upload complete. Compare again to verify both copies.",account:account)
-                } else if action == "cloudRestore" {
-                    guard let remote = remote, let expected = body["expected"] as? String, raw == nil || expected == raw,
-                          JSONSerialization.isValidJSONObject(remote) else { throw AuthFailure("Local records changed or no cloud copy exists.") }
-                    // Validate in the bundled app; do not apply while a form is open.
-                    let result = try await web.callAsyncJavaScript("return window.restoreNativeCloudRecords(record, expected);", arguments:["record":remote,"expected":expected], in:nil,in:.page)
-                    guard authEpoch == epoch, activeSession?.id == account, let restored = result as? String,
-                          restored.utf8.count < 15_000_000, d.string(forKey:localKey) == raw else { throw AuthFailure("Restore interrupted. Compare again.") }
+                if action=="cloudUpload" {
+                    guard !demo, local["items"] is [[String:Any]] else { throw AuthFailure("Sample or invalid records cannot be uploaded.") }
+                    let updated=try await cloudCall(fresh,method:revision==nil ? "POST":"PATCH",revision:revision,payload:local)
+                    guard authEpoch==epoch, activeSession?.id==account else { return }
+                    guard updated.count==1, let newRevision=(updated.first?["revision"] as? NSNumber)?.int64Value else { throw AuthFailure("A cloud copy changed. No overwrite was made; compare again.") }
+                    setCloudBaseline(account,raw:raw,revision:newRevision,count:localCount)
+                    cloudReply("Cloud upload complete.",account:account,action:action)
+                } else if action=="cloudRestore" {
+                    guard let remote=remote, remote["demo"] as? Bool != true, let revision=revision, let expected=body["expected"] as? String, JSONSerialization.isValidJSONObject(remote) else { throw AuthFailure("No valid cloud copy exists.") }
+                    let result=try await web.callAsyncJavaScript("return window.restoreNativeCloudRecords(record, expected);",arguments:["record":remote,"expected":expected],in:nil,in:.page)
+                    guard authEpoch==epoch, activeSession?.id==account, let restored=result as? String, restored.utf8.count<15_000_000, d.string(forKey:localKey)==raw else { throw AuthFailure("Restore interrupted. Compare again.") }
                     d.set(restored,forKey:localKey)
-                    cloudReply("Cloud copy restored to this iPhone.",account:account)
+                    let count=(remote["items"] as? [[String:Any]])?.count ?? 0
+                    setCloudBaseline(account,raw:restored,revision:revision,count:count)
+                    cloudReply("Cloud copy restored to this iPhone.",account:account,action:action)
                 }
             } catch {
-                guard authEpoch == epoch, activeSession?.id == account else { return }
-                cloudSnapshot = nil
-                cloudReply((error as? AuthFailure)?.message ?? "Cloud backup unavailable; local records preserved. Try again.",account:account)
+                guard authEpoch==epoch, activeSession?.id==account else { return }
+                cloudSnapshot=nil
+                cloudReply((error as? AuthFailure)?.message ?? "Cloud backup unavailable; local records preserved. Try again.",account:account,action:action)
             }
         }
     }
@@ -931,7 +964,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                     self.present(prompt,animated:true)
                 } else if action == "confirm", result["deleted"] as? Bool == true {
                     let d = UserDefaults.standard, id = session.id, profile = profileKey(id)
-                    for key in d.dictionaryRepresentation().keys where key == profile || key.hasPrefix(profile+".") || key == recordsKey+"."+id || key == trialKey+"."+id || key == "shanuuu.test.checkout."+id { d.removeObject(forKey:key) }
+                    for key in d.dictionaryRepresentation().keys where key == profile || key.hasPrefix(profile+".") || key == recordsKey+"."+id || key == trialKey+"."+id || key == "shanuuu.test.checkout."+id || key.hasPrefix(cloudPrefs(id)+".") { d.removeObject(forKey:key) }
                     clearAccount()
                     authReply(["event":"signedOut","message":"Your account and cloud records were deleted. Copies on other devices or exports may remain."])
                 } else { throw AuthFailure("The account service did not confirm the action.") }
@@ -952,7 +985,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             let reply = (body["reply"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard ["Feature", "Bug", "Other", "Review"].contains(category), !message.isEmpty, message.count <= 4000, reply.count <= 254 else { return }
             composeSupport(subject: "Shanuuu’s – " + category, body: message + (reply.isEmpty ? "" : "\n\nReply email: " + reply))
-        case "cloudInspect", "cloudUpload", "cloudRestore":
+        case "cloudInspect", "cloudUpload", "cloudRestore", "cloudPoll", "cloudAuto":
             cloudAction(action,body:body)
         case "deleteOnline":
             deletionAction("request")
