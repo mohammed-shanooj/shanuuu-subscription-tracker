@@ -108,14 +108,54 @@ public final class MainActivity extends Activity {
     }
     void settingsAction(JSONObject b)throws Exception{
         String a=b.optString("action");
+        if(a.startsWith("cloud")){account.cloud.action(a,b);return;}
         if(a.startsWith("billing")){account.billing(a,b);return;}
         switch(a){
             case "feedback":String category=b.optString("category"),message=b.optString("message").trim(),reply=b.optString("reply").trim();
                 if(category.matches("Feature|Bug|Other|Review")&&!message.isEmpty()&&message.length()<=4000&&reply.length()<=254)compose("Shanuuu’s – "+category,message+(reply.isEmpty()?"":"\n\nReply email: "+reply));break;
+            case "deleteOnline":deleteAccount("request",null,account.current.id);break;
             case "deleteRequest":compose("Shanuuu’s – Account deletion request","Please delete my account.\nAccount email: "+account.current.email+"\nMember ID: "+account.profile().optString("memberId")+"\nPlease verify my identity before deletion.");break;
             case "accountExport":Object records=new JSONTokener(account.record()).nextValue();shareFile(AccountService.obj("name","shanuuu-account-data.json","content",AccountService.obj("account",account.profile(),"subscriptions",records,"previewStart",0).toString(2),"type","application/json"));break;
             case "invite":shareText("Track renewals, prepaid plans and trials with Shanuuu’s Subscription Tracker. Ask the app owner for the private installation link.");break;
         }
+    }
+    // IO executor serializes cloud operations and local save messages. Only the
+    // bundled trusted page validates/normalizes the restored record.
+    String restoreCloud(JSONObject remote,String expected)throws Exception{
+        java.util.concurrent.CompletableFuture<String> result=new java.util.concurrent.CompletableFuture<>();
+        String args=remote.toString()+","+JSONObject.quote(expected);
+        runOnUiThread(()->{
+            if(destroyed||web==null||!HOME.equals(web.getUrl())){result.complete(null);return;}
+            web.evaluateJavascript("window.restoreNativeCloudRecords("+args.replace("\u2028","\\u2028").replace("\u2029","\\u2029")+")",raw->{
+                try{Object parsed=new JSONTokener(raw).nextValue();result.complete(parsed instanceof String?(String)parsed:null);}catch(Exception e){result.complete(null);}
+            });
+        });
+        return result.get(12,TimeUnit.SECONDS);
+    }
+    void deleteAccount(String action,String code,String id){
+        if(account.current==null||!id.equals(account.current.id))return;
+        try{
+            JSONObject body=AccountService.obj("action",action);
+            if("confirm".equals(action)){
+                if(code==null||!code.matches("[0-9]{6,10}")){toast("Enter the emailed verification code.");return;}
+                body.put("confirmation","DELETE");body.put("code",code);
+            }
+            JSONObject response=(JSONObject)account.authorized("/functions/v1/account-deletion","POST",body);
+            if(account.current==null||!id.equals(account.current.id))return;
+            if("request".equals(action)&&response.optBoolean("code_sent")){
+                runOnUiThread(()->{
+                    if(destroyed)return;
+                    EditText input=new EditText(this);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                    new AlertDialog.Builder(this).setTitle("Verify account deletion").setMessage("Deletion is permanent. Cloud records will be removed, and external subscriptions will not be cancelled. Export a backup first. Enter your email code.").setView(input)
+                    .setNegativeButton("Cancel",null).setPositiveButton("Delete my account",(d,w)->{String entered=input.getText().toString().trim();submit(()->deleteAccount("confirm",entered,id));}).show();
+                });
+            }else if("confirm".equals(action)&&response.optBoolean("deleted")){
+                SharedPreferences.Editor edit=account.prefs.edit();
+                for(String field:new String[]{"records","name","photo","customPhoto","memberNumber","pendingEmail","checkout"})edit.remove(field+"."+id);
+                for(String name:account.prefs.getAll().keySet())if(name.startsWith(account.cloud.key(id)))edit.remove(name);
+                edit.commit();account.clear();account.emit(AccountService.obj("event","signedOut","message","Account deletion confirmed. Copies on other devices and exports may remain."));
+            }else toast("Account deletion was not confirmed. Contact Support.");
+        }catch(Exception e){toast("Online deletion is unavailable or verification failed. Do not assume your account was deleted.");}
     }
     void openExternal(Uri uri){
         String scheme=uri.getScheme();
