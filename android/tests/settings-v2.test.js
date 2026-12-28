@@ -65,3 +65,5 @@ const priorCalls=calls.length;
 run('trackerAuth.ready=true;v2Native("deleteRequest")');
 assert.equal(calls.length,priorCalls+1);assert.equal(calls.at(-1).action,"deleteRequest");
 console.log("Account deletion remains support-only; local backup and clearing controls unchanged.");
+
+assert.match(run('v2SettingsPage="notifications";settingsV2()'),/id="repairReminders"/);
