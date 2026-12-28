@@ -8,7 +8,7 @@ body:not(.auth-open){background:#fff}
 .hero::after{border-color:#6348cf16;box-shadow:0 0 0 32px #6348cf08,0 0 0 65px #6348cf05}
 .hero-label,.hero-sub,.money small{color:#625d76}.hero-sub b{color:#5538bd}.hero-select{color:#31284d;background:white;border-color:#ddd7ee}
 .mobile-nav .tab.active,.tab.active{background:#f0ebff;color:#5a3abf}
-.tabs{background:#f4f2f8}.scan-banner{background:#f2efff!important;border-color:#e0d8fb!important;color:#27233e}.scan-banner p{color:#645978!important}
+.tabs{background:#f4f2f8}
 .quick-icon{background:#f0ebff!important;color:#5c3ec3!important}
 .v2-heading{margin:6px 0 22px}.v2-heading h1{font-size:34px;letter-spacing:-1.4px;line-height:1.13;font-weight:780}.v2-heading p{color:var(--muted);font-size:15px;line-height:1.5;margin-top:8px}.v2-back{display:inline-flex;align-items:center;gap:8px;color:#6045c9;font-size:27px;min-height:44px;padding:0 8px 0 0;margin-bottom:12px}.v2-back span{font-size:15px;font-weight:650}
 .v2-account-card{display:flex;align-items:center;gap:14px;padding:17px;border:1px solid var(--line);border-radius:20px;background:#f9f8fd;margin-bottom:16px}.v2-account-card .profile-avatar{width:54px;height:54px;background:#eae4ff;color:#563bc0;font-size:21px;flex:none}.v2-account-card>div{flex:1;min-width:0}.v2-account-card h2{font-size:18px;line-height:1.2;margin-bottom:5px}.v2-account-card p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.v2-verified{display:inline-block;font-size:12px;color:#376e5e;font-weight:650;margin-top:6px}.v2-edit{font-weight:700;color:#6045c9;padding:10px 2px;min-height:44px}
@@ -33,3 +33,16 @@ body:not(.auth-open){background:#fff}
 .v2-active-pro{background:#f4efff;border-color:#d9ccff}.v2-active-pro>strong{color:#6045c9}.v2-active-pro .v2-free-status{background:#e6dcff;color:#583ab4}
 
 .v2-about-brand{display:flex;align-items:center;gap:14px}.v2-about-brand img{width:48px;height:48px;border-radius:12px}.v2-about-brand h2{font-size:18px}.v2-about-brand p{font-size:14px;color:var(--muted);margin-top:4px}.v2-showcase{display:block;width:100%;height:auto;border-radius:14px}.v2-about a{display:block;text-align:center;text-decoration:none;min-height:44px}
+
+/* Layout update: summary, next dates, then navigation tiles; bottom add action. */
+.home-estimate{margin:0 0 16px}
+.home-upcoming{margin:0 0 16px}
+.plans-add-wrap{display:flex;justify-content:center;align-items:center;margin:4px 0 24px;padding:0 12px}
+.plans-add-wrap .plans-add{min-width:148px;max-width:100%;min-height:48px;margin:0 auto}
+.currency-block{display:grid;gap:7px;padding:10px 0 12px}
+.currency-block+.currency-block{border-top:1px solid var(--line)}
+.currency-block>div{display:flex;justify-content:space-between;gap:12px;align-items:start;font-size:14px}
+.currency-block>div b:last-child{text-align:right;white-space:nowrap}
+.currency-block>div:first-child{font-size:16px}
+.currency-spend .note{margin-top:8px}
+@media(max-width:750px){.mobile-nav .tab{min-width:0;flex:1}.home-estimate,.home-upcoming{margin-bottom:14px}}
