@@ -46,6 +46,12 @@ run(app.slice(0,app.indexOf("// On supported browsers")));
 run('function updateConnection(){}; active="plans";');
 const assertAdd = () => assert.match(run("plans()"), /<button[^>]+class="primary plans-add"[^>]+data-add[^>]*>[^<]*Add plan/);
 assertAdd();
+const home=run("dashboard()");
+assert.ok(home.indexOf("membership-banner")<home.indexOf("home-estimate")&&home.indexOf("home-estimate")<home.indexOf("home-upcoming")&&home.indexOf("home-upcoming")<home.indexOf("quick-grid"));
+assert.doesNotMatch(home,/Find subscriptions|scan-banner|Scan &amp; import/);
+assert.equal(run('nav.length'),4);assert.equal(run('nav.some(([key])=>key==="scan")'),false);
+assert.ok(run("plans()").indexOf('id="planRows"')<run("plans()").indexOf('class="plans-add-wrap"'));
+assert.ok(run("plans()").includes('id="planRows"'));
 for (let n=1;n<=15;n++){
   // Start with a restrictive filter and use the visible Add action, not a
   // direct mutation of the data array.
@@ -100,3 +106,11 @@ run('$("#overlay").classList.contains=()=>true');
 const restored=JSON.parse(run('window.restoreNativeCloudRecords('+JSON.stringify(remote)+','+JSON.stringify(expected)+')'));
 assert.deepEqual(restored.items.map(x=>x.id),beforeCloud.items.slice(0,2).map(x=>x.id));
 assert.equal(restored.items.length,2);
+
+const newExpected=run('JSON.stringify(data)');
+const sample={...restored,demo:true};
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(sample)+','+JSON.stringify(newExpected)+')'),null);
+const bad=JSON.parse(JSON.stringify(restored));bad.items[0].renewal="not an amount";
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(bad)+','+JSON.stringify(newExpected)+')'),null);
+assert.equal(run('JSON.stringify(data)'),newExpected);
+console.log("Cloud restore: stable IDs, stale/open-sheet protection, sample and malformed record rejection passed.");

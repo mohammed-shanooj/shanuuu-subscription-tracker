@@ -11,7 +11,7 @@ for(const label of ["Account details","Devices &amp; sessions","Cancel a subscri
 for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund","about"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
 assert.ok(run('v2SettingsPage="account";settingsV2()').includes("GitHub"));
 const about=run('v2SettingsPage="about";settingsV2()');
-assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.firmseal128.chatgpt.site/privacy"));
+assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.xyz/privacy"));
 assert.ok(fs.statSync(path.join(web,"showcase.png")).size>0);
 assert.ok(run('v2SettingsPage="data";settingsV2()').includes("Previous device-only backup"));
 const feedback=run('v2SettingsPage="feedback";settingsV2()');
@@ -62,3 +62,15 @@ run('nativeCloud={status:"Compared",checked:true,hasCloud:true}');
 assert.match(run('settingsV2()'), /data-v2-action="cloudRestore" >Restore cloud copy/);
 run('resetNativeCloud()');
 assert.match(run('settingsV2()'), /data-v2-action="cloudRestore" disabled/);
+
+const deletionPage=run('v2SettingsPage="danger";settingsV2()');
+assert.match(deletionPage,/data-v2-action="deleteRequest"/);
+assert.doesNotMatch(deletionPage,/deleteOnline|Verify online deletion/);
+assert.match(deletionPage,/id="clearData"/);
+assert.match(deletionPage,/id="exportData"/);
+const priorCalls=calls.length;
+run('trackerAuth.ready=true;v2Native("deleteRequest")');
+assert.equal(calls.length,priorCalls+1);assert.equal(calls.at(-1).action,"deleteRequest");
+console.log("Account deletion remains support-only; local backup and clearing controls unchanged.");
+
+assert.match(run('v2SettingsPage="notifications";settingsV2()'),/id="repairReminders"/);
