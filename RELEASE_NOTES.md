@@ -37,3 +37,11 @@ Version 1.5 · Build 13 — changes since v1.4
 
 ## Installation
 Unsigned ARM64 iOS IPA. Sign with Feather using the same compatible signing identity and effective bundle identifier. Back up local data before updating. No reinstall is intended. The signed associated-domain setup required for a native system password-save prompt is not yet configured. Service artwork/catalog from v1.4 is retained; missing brand artwork may still use initials.
+
+## iOS 1.8 — private preview
+- Optional account-scoped automatic cloud sync while the app is open; a manual upload or restore establishes the baseline. No credentials are exposed to the web UI.
+- Revision-checked compare-and-swap uploads; concurrent changes, empty copies and sample records stop automatic synchronization. A manual comparison and explicit decision are required to resolve conflicts.
+- Restore preserves subscription IDs, rejects malformed renewal amounts, and never starts while a plan form is open. Export a backup before replacing either copy.
+- More bundled static brand artwork: 464 of 1,627 catalog entries use a verified mark or explicit parent-brand alias; others keep initials. Attribution is in the bundled notices.
+- Online account deletion remains unavailable until a safe, end-to-end verification of the server-side workflow. Use support in the meantime. No live membership billing changes.
+- Existing local data remains device/account-scoped. Real-device notification, OAuth, and cross-device sync smoke tests are still required before public release.
