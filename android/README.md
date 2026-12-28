@@ -1,13 +1,13 @@
-# Shanuuu’s Subscription Tracker — Android V1.0
-Android port of the owner's iOS V1.5 (build 13). Package: com.shanuuu.subscriptiontracker; versionName 1.0, versionCode 1; Android 8.0+ (API 26); target SDK 35.
+# Shanuuu’s Subscription Tracker — Android V1.2
+Android companion to the iOS tracker. Package: com.shanuuu.subscriptiontracker; versionName 1.2, versionCode 3; Android 8.0+ (API 26); target SDK 35.
 
 ## Build
-Install Android Studio with Android SDK 35 and JDK 17. Open this folder as an Android Studio project. Use the Gradle wrapper (Gradle 8.9 / AGP 8.7.3) or run `gradle :app:assembleDebug`. The debug APK is at app/build/outputs/apk/debug/app-debug.apk. Run shared JavaScript checks with `for f in tests/*.js; do node "$f"; done`. The private GitHub workflow is in .github/workflows; in the private original repository it builds the android/ subtree. If using this ZIP as a standalone repository, change workflow paths/working directory accordingly.
+Install Android Studio with Android SDK 35 and JDK 17. Open this folder as an Android Studio project. Use the Gradle wrapper (Gradle 8.9 / AGP 8.7.3) or run `gradle :app:assembleDebug`. The debug APK is at app/build/outputs/apk/debug/app-debug.apk. Run shared JavaScript checks with `for f in tests/*.js; do node "$f"; done`. The private CI repository builds the android/ subtree without publishing the APK publicly.
 
 ## Architecture and data
 - Android WebView displays the original responsive tracker resources. Native origin-scoped bridge handles authentication, private storage, notifications, files, email intents and bundled Latin-text OCR via ML Kit. Google and GitHub use the system browser with PKCE. Keep Android System WebView up to date.
 - Existing Supabase project and callback shanuuu-auth://callback are reused. Only the publishable key is bundled. Never add a service role key, SMTP password or Razorpay secret to this project. Existing backend SQL and Edge Function source are included for reference; do not rerun them blindly.
-- Subscription plans and profile overrides are stored per verified account on the device, not synced to the cloud. Import an exported iOS JSON backup to move plans. A verified online session is required at startup; tracking can work offline once signed in. Saved refresh tokens are encrypted with Android Keystore. Google/GitHub and OTP authentication require the existing online service.
+- Subscription plans are stored per verified account on the device. Manual cloud backup and opt-in foreground sync can share plans with iOS; local profile overrides are not synced. Import/export remains available. A verified online session is required at startup; tracking can work offline once signed in. Saved refresh tokens are encrypted with Android Keystore. Google/GitHub and OTP authentication require the existing online service.
 - Notifications use inexact Android alarms (around 9 AM the day before), and require permission. Battery restrictions and force-stop may delay or prevent delivery. On boot, remembered-account alarms are rescheduled. Screenshots and text files are selected explicitly; the app cannot silently enumerate Google Play subscriptions.
 - Membership uses existing Razorpay **TEST** checkout; all prices remain those in iOS V1.5. The ₹1 trial verification is simulated; no real money or real membership is activated. Real membership is read only from the server. No production payment credential or customer data is bundled.
 - Support: mohammedshanooj03@gmail.com.
@@ -17,3 +17,11 @@ The delivered APK is a debug-signed sideload build, not a Google Play release. F
 
 ## Validation
 Shared UI regression tests exercise the tracker, auth mock bridge, plan prices, test membership and forecast. CI compiles APK and validates signature and manifest. End-to-end physical Android testing of live email/OAuth, OCR, file picker, reminder timing and Razorpay test checkout is still needed.
+
+## Android 1.2 — private preview
+- Optional account-scoped automatic cloud sync while the app is open; a manual upload or restore establishes the baseline. No credentials are exposed to the web UI.
+- Revision-checked compare-and-swap uploads; concurrent changes, empty copies and sample records stop automatic synchronization. A manual comparison and explicit decision are required to resolve conflicts.
+- Restore preserves subscription IDs, rejects malformed renewal amounts, and never starts while a plan form is open. Export a backup before replacing either copy.
+- More bundled static brand artwork: 464 of 1,627 catalog entries use a verified mark or explicit parent-brand alias; others keep initials. Attribution is in the bundled notices.
+- Online account deletion remains unavailable until a safe, end-to-end verification of the server-side workflow. Use support in the meantime. No live membership billing changes.
+- Existing local data remains device/account-scoped. Real-device notification, OAuth, and cross-device sync smoke tests are still required before public release.
