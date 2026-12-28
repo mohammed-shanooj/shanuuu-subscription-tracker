@@ -54,4 +54,4 @@ run('trackerAuth.user.id="different-account"');
 assert.equal(run('membershipTitle()'),"Free plan");
 console.log("v2 settings, membership, bridge gating and no-guest checks passed (mock only).");
 
-assert.ok(run('v2SettingsPage="about";settingsV2()').includes("https://shanuuu.firmseal128.chatgpt.site/privacy"));
+assert.ok(run('v2SettingsPage="about";settingsV2()').includes("https://shanuuu.xyz/privacy"));
