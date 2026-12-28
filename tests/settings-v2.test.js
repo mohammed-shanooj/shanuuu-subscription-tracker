@@ -11,7 +11,7 @@ for(const label of ["Account details","Devices &amp; sessions","Cancel a subscri
 for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund","about"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
 assert.ok(run('v2SettingsPage="account";settingsV2()').includes("GitHub"));
 const about=run('v2SettingsPage="about";settingsV2()');
-assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.firmseal128.chatgpt.site/privacy"));
+assert.ok(about.includes("showcase.png")&&about.includes("Manifest Studios LTZ")&&about.includes("https://shanuuu.xyz/privacy"));
 assert.ok(fs.statSync(path.join(web,"showcase.png")).size>0);
 assert.ok(run('v2SettingsPage="data";settingsV2()').includes("Previous device-only backup"));
 const feedback=run('v2SettingsPage="feedback";settingsV2()');
