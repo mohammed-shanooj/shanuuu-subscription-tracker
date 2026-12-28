@@ -1,7 +1,6 @@
 import UIKit
 import WebKit
 import PhotosUI
-import Vision
 import UniformTypeIdentifiers
 import UserNotifications
 import AuthenticationServices
@@ -37,7 +36,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
     private var notificationPermissionInFlight = false
     private var latestReminderEvents: [[String: Any]] = []
     private let reminderPrefix = "shanuuu-day-"
-    private let reminderHistoryKey = "shanuuu.reminder.history.v1"
+    private let reminderHistoryKey = "shanuuu.reminder.history.v2"
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -46,7 +45,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         configuration.websiteDataStore = .default()
         configuration.ignoresViewportScaleLimits = false
         let contentController = WKUserContentController()
-        for name in ["scanPhotos", "savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification", "trackerAuth", "contactSupport", "settingsAction"] { contentController.add(self, name: name) }
+        for name in ["savePlans", "shareFile", "startTrial", "syncReminders", "openSettings", "requestNotifications", "testNotification", "trackerAuth", "contactSupport", "settingsAction"] { contentController.add(self, name: name) }
         configuration.userContentController = contentController
         web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
@@ -60,8 +59,8 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         NSLayoutConstraint.activate([
-            web.topAnchor.constraint(equalTo: view.topAnchor),
-            web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
@@ -88,7 +87,6 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             guard let value = message.body as? String, value.utf8.count < 15_000_000,
                   let bytes = value.data(using: .utf8), (try? JSONSerialization.jsonObject(with: bytes)) != nil else { return }
             if let key = scopedRecordsKey { UserDefaults.standard.set(value, forKey: key) }
-        case "scanPhotos": chooseScreenshots()
         case "shareFile": shareFile(message.body)
         case "settingsAction": if let body = message.body as? [String: Any] { settingsAction(body) }
         case "startTrial":
@@ -97,7 +95,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         case "syncReminders":
             guard let payload = message.body as? [String: Any], let events = payload["events"] as? [[String: Any]] else { return }
             latestReminderEvents = events
-            if !notificationPermissionInFlight { scheduleReminders(events) }
+            if !notificationPermissionInFlight { scheduleReminders(events, repair: payload["repair"] as? Bool == true) }
         case "requestNotifications":
             requestNotifications()
         case "testNotification":
@@ -1016,7 +1014,7 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             let center = UNUserNotificationCenter.current()
             let settings = await center.notificationSettings()
             guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
-                self.requestNotifications()
+                if settings.authorizationStatus == .denied {self.openNotificationSettings()} else {self.requestNotifications()}
                 return
             }
             let content = UNMutableNotificationContent()
@@ -1033,17 +1031,20 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
         }
     }
 
-    // Group reminders by due date to maximize coverage within iOS's pending-request limit.
-    // Alerts use local time and do not depend on a network connection or background execution.
-    private func scheduleReminders(_ events: [[String: Any]]) {
+    // Group alerts by due date, confirm actual OS requests and preserve one-day-before timing.
+    private func scheduleReminders(_ events: [[String: Any]], repair: Bool = false) {
         reminderGeneration += 1
         let generation = reminderGeneration
+        let owner = activeSession?.id
         reminderTask?.cancel()
         reminderTask = Task { @MainActor [weak self] in
             guard let self = self else { return }
             let center = UNUserNotificationCenter.current()
             let settings = await center.notificationSettings()
-            guard !Task.isCancelled, generation == self.reminderGeneration else { return }
+            let existing = await center.pendingNotificationRequests()
+            let delivered = await center.deliveredNotifications()
+            func current() -> Bool { !Task.isCancelled && generation == self.reminderGeneration && owner == self.activeSession?.id }
+            guard current() else { return }
             let authorization: String
             switch settings.authorizationStatus {
             case .authorized: authorization = "authorized"
@@ -1053,102 +1054,124 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
             case .notDetermined: authorization = "notDetermined"
             @unknown default: authorization = "unknown"
             }
-            guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
-                self.sendReminderStatus(authorization, pending: 0, total: 0)
+            let alertsEnabled = settings.alertSetting == .enabled
+            let prefix = self.reminderPrefix
+            guard let owner = owner else {
+                let ids = existing.filter { $0.identifier.hasPrefix(prefix) || $0.identifier == "shanuuu-pro-preview" }.map { $0.identifier }
+                center.removePendingNotificationRequests(withIdentifiers:ids)
+                center.removeDeliveredNotifications(withIdentifiers:delivered.filter{$0.request.identifier.hasPrefix(prefix)}.map{$0.request.identifier})
+                self.sendReminderStatus(authorization,pending:0,total:0,alertsEnabled:alertsEnabled)
                 return
             }
-            let calendar = Calendar.current
-            let parser = DateFormatter()
-            parser.locale = Locale(identifier: "en_US_POSIX")
-            parser.calendar = Calendar(identifier: .gregorian)
-            parser.dateFormat = "yyyy-MM-dd"
-            parser.timeZone = .current
-            parser.isLenient = false
-            let now = Date()
-            let today = calendar.startOfDay(for: now)
-            var grouped: [String: (Date, [String])] = [:]
-            for event in events.prefix(70000) {
-                guard let text = event["date"] as? String, let due = parser.date(from: text),
-                      let name = event["name"] as? String, let kind = event["kind"] as? String,
-                      let day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: due)),
-                      day >= today, let time = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
-                let key = self.reminderPrefix + text
-                let shortName = String(name.prefix(80))
-                let shortKind = String(kind.prefix(40))
-                let price = event["price"] as? String ?? ""
-                let pricePart = price.isEmpty ? "" : " · " + String(price.prefix(40))
-                let line = "\(shortName) — \(shortKind)\(pricePart)"
-                if grouped[key] == nil { grouped[key] = (time, []) }
-                grouped[key]?.1.append(line)
+            // Owner-specific keys prevent a prior account from suppressing or exposing a reminder.
+            let ownerHash = SHA256.hash(data:Data(owner.utf8)).prefix(8).map { String(format:"%02x",$0) }.joined()
+            let ownerPrefix = prefix + ownerHash + "-"
+            let previous = existing.filter { $0.identifier.hasPrefix(prefix) && !$0.identifier.hasPrefix(ownerPrefix) }
+            center.removePendingNotificationRequests(withIdentifiers:previous.map{$0.identifier})
+            center.removeDeliveredNotifications(withIdentifiers:delivered.filter{$0.request.identifier.hasPrefix(prefix) && !$0.request.identifier.hasPrefix(ownerPrefix)}.map{$0.request.identifier})
+            guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
+                center.removePendingNotificationRequests(withIdentifiers:existing.filter{$0.identifier.hasPrefix(ownerPrefix)}.map{$0.identifier})
+                self.sendReminderStatus(authorization,pending:0,total:0,alertsEnabled:alertsEnabled)
+                return
             }
-            if self.activeSession != nil {
-                let start = UserDefaults.standard.double(forKey: self.scopedTrialKey)
-                let previewReminder = Date(timeIntervalSince1970: start / 1000 + 28 * 86400)
-                if start > 0, previewReminder > now {
-                    let content = UNMutableNotificationContent()
-                    content.title = "Plus free trial ends in two days"
-                    content.body = "Your membership returns to Free when the trial ends. You will not be charged."
-                    content.sound = .default
-                    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, previewReminder.timeIntervalSinceNow), repeats: false)
-                    try? await center.add(UNNotificationRequest(identifier: "shanuuu-pro-preview", content: content, trigger: trigger))
-                    if Task.isCancelled || generation != self.reminderGeneration {
-                        if self.activeSession == nil { center.removePendingNotificationRequests(withIdentifiers: ["shanuuu-pro-preview"]) }
-                        return
+            let calendar = ReminderPolicy.calendar()
+            let now = Date()
+            var grouped: [String: (due:Date, intended:Date, lines:[String])] = [:]
+            for event in events.prefix(70000) {
+                guard let text=event["date"] as? String, let due=ReminderPolicy.parse(text,calendar:calendar),
+                      let name=event["name"] as? String, let kind=event["kind"] as? String,
+                      let intended=ReminderPolicy.intendedAlert(due:due,calendar:calendar,now:now) else { continue }
+                let key = ownerPrefix + text
+                let price=String((event["price"] as? String ?? "").prefix(40))
+                let line = String(name.prefix(80)) + " — " + String(kind.prefix(40)) + (price.isEmpty ? "" : " · " + price)
+                if grouped[key] == nil { grouped[key] = (due,intended,[]) }
+                grouped[key]?.lines.append(line)
+            }
+            // Preserve the existing independent membership trial reminder.
+            let start = UserDefaults.standard.double(forKey:self.scopedTrialKey)
+            let preview = Date(timeIntervalSince1970:start/1000+28*86400)
+            if start>0 && preview>now {
+                let content=UNMutableNotificationContent()
+                content.title="Plus free trial ends in two days"
+                content.body="Your membership returns to Free when the trial ends. You will not be charged."
+                content.sound = .default
+                try? await center.add(UNNotificationRequest(identifier:"shanuuu-pro-preview",content:content,trigger:UNTimeIntervalNotificationTrigger(timeInterval:max(1,preview.timeIntervalSinceNow),repeats:false)))
+            } else { center.removePendingNotificationRequests(withIdentifiers:["shanuuu-pro-preview"]) }
+            guard current() else { return }
+            let old = Dictionary(uniqueKeysWithValues:existing.filter{$0.identifier.hasPrefix(ownerPrefix)}.map{($0.identifier,$0)})
+            let historyKey = self.reminderHistoryKey + "." + ownerHash
+            var history = UserDefaults.standard.dictionary(forKey:historyKey) as? [String:[String:Any]] ?? [:]
+            history = history.filter{grouped[$0.key] != nil}
+            let deliveredByKey = Dictionary(grouping:delivered.filter{$0.request.identifier.hasPrefix(ownerPrefix)},by:{$0.request.identifier})
+            var candidates: [(key:String,due:Date,intended:Date,fire:Date,body:String,count:Int)] = []
+            for (key, entry) in grouped {
+                let lines = entry.lines
+                let body = lines.prefix(3).joined(separator:"\n") + (lines.count>3 ? "\n+"+String(lines.count-3)+" more — open the tracker" : "")
+                let wasDelivered = deliveredByKey[key]?.contains(where:{$0.request.content.body == body}) == true
+                let prior = history[key]
+                let priorFire = prior?["body"] as? String == body ? (prior?["fire"] as? Double).map{Date(timeIntervalSince1970:$0)} : nil
+                if old[key] == nil && (wasDelivered || !ReminderPolicy.shouldRetryPast(intended:entry.intended,now:now,previousFire:priorFire,repair:repair)) { continue }
+                candidates.append((key,entry.due,entry.intended,ReminderPolicy.fireTime(intended:entry.intended,now:now),body,lines.count))
+            }
+            candidates.sort{ $0.fire == $1.fire ? $0.key < $1.key : $0.fire < $1.fire }
+            // Leave headroom for the test notification and other app reminders.
+            let reserved = existing.filter{!$0.identifier.hasPrefix(prefix) && $0.identifier != "shanuuu-pro-preview"}.count
+            let selected = Array(candidates.prefix(max(0, 59-reserved)))
+            let keys = Set(selected.map{$0.key})
+            center.removePendingNotificationRequests(withIdentifiers:Array(Set(old.keys).subtracting(keys)))
+            var errors=0
+            for item in selected {
+                guard current() else { return }
+                if !repair, let request=old[item.key], request.content.body==item.body,
+                   let next=self.notificationFireDate(request.trigger), next>now {
+                    // Future calendar requests must still match the local-time policy.
+                    if item.intended<=now || abs(next.timeIntervalSince(item.intended))<60 {
+                        history[item.key]=["body":item.body,"fire":next.timeIntervalSince1970]
+                        continue
                     }
                 }
-            }
-            let existing = await center.pendingNotificationRequests()
-            guard !Task.isCancelled, generation == self.reminderGeneration else { return }
-            let old = Dictionary(uniqueKeysWithValues: existing.filter { $0.identifier.hasPrefix(self.reminderPrefix) }.map { ($0.identifier, $0) })
-            let sorted = grouped.sorted { $0.value.0 < $1.value.0 }
-            let available = max(0, 60 - existing.filter { !$0.identifier.hasPrefix(self.reminderPrefix) }.count)
-            let selected = Array(sorted.prefix(available))
-            let newKeys = Set(selected.map { $0.key })
-            center.removePendingNotificationRequests(withIdentifiers: Array(Set(old.keys).subtracting(newKeys)))
-            var history = UserDefaults.standard.dictionary(forKey: self.reminderHistoryKey) as? [String: String] ?? [:]
-            history = history.filter { grouped[$0.key] != nil }
-            var pendingCount = 0
-            for (key, entry) in selected {
-                guard !Task.isCancelled, generation == self.reminderGeneration else { return }
-                let lines = entry.1
-                let message = lines.prefix(3).joined(separator: "\n") + (lines.count > 3 ? "\n+" + String(lines.count - 3) + " more — open the tracker" : "")
-                if let request = old[key], request.content.body == message { pendingCount += 1; continue }
-                // If a same-day alert was already delivered, do not repeatedly show it on launch.
-                if entry.0 <= now && old[key] == nil && history[key] == message { continue }
-                let content = UNMutableNotificationContent()
-                content.title = lines.count == 1 ? "Subscription due tomorrow" : "\(lines.count) subscriptions due tomorrow"
-                content.body = message
+                let content=UNMutableNotificationContent()
+                let when=ReminderPolicy.dueToday(due:item.due,calendar:calendar,now:now) ? "today" : "tomorrow"
+                content.title=item.count==1 ? "Subscription due "+when : String(item.count)+" subscriptions due "+when
+                // Calendar alerts for future dates are always delivered on the day before.
+                if item.intended>now {content.title=item.count==1 ? "Subscription due tomorrow" : String(item.count)+" subscriptions due tomorrow"}
+                content.body=item.body
                 content.sound = .default
-                let trigger: UNNotificationTrigger
-                if entry.0 <= now {
-                    trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-                } else {
-                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: entry.0)
-                    trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                let trigger:UNNotificationTrigger
+                if item.intended<=now {trigger=UNTimeIntervalNotificationTrigger(timeInterval:5,repeats:false)}
+                else {
+                    var components=calendar.dateComponents([.year,.month,.day,.hour,.minute],from:item.fire)
+                    components.timeZone=calendar.timeZone
+                    trigger=UNCalendarNotificationTrigger(dateMatching:components,repeats:false)
                 }
                 do {
-                    try await center.add(UNNotificationRequest(identifier: key, content: content, trigger: trigger))
-                    history[key] = message
-                    pendingCount += 1
-                } catch { /* The status reflects only successfully queued requests. */ }
+                    try await center.add(UNNotificationRequest(identifier:item.key,content:content,trigger:trigger))
+                    guard current() else {
+                        if self.activeSession?.id != owner {center.removePendingNotificationRequests(withIdentifiers:[item.key])}
+                        return
+                    }
+                    history[item.key]=["body":item.body,"fire":item.fire.timeIntervalSince1970]
+                } catch {errors+=1}
             }
-            guard !Task.isCancelled, generation == self.reminderGeneration else { return }
-            UserDefaults.standard.set(history, forKey: self.reminderHistoryKey)
-            self.sendReminderStatus(authorization, pending: pendingCount, total: sorted.count)
+            guard current() else { return }
+            UserDefaults.standard.set(history,forKey:historyKey)
+            let actual = await center.pendingNotificationRequests()
+            guard current() else { return }
+            let queued = actual.filter{$0.identifier.hasPrefix(ownerPrefix)}
+            let dates = queued.compactMap{self.notificationFireDate($0.trigger)}.filter{$0>Date()}
+            let next = dates.min().map{$0.timeIntervalSince1970*1000} ?? 0
+            self.sendReminderStatus(authorization,pending:dates.count,total:candidates.count,nextReminder:next,errors:errors,alertsEnabled:alertsEnabled)
         }
     }
-    private func sendReminderStatus(_ authorization: String, pending: Int, total: Int) {
-        web.callAsyncJavaScript("window.receiveReminderStatus(status);", arguments: ["status": ["authorization": authorization, "pending": pending, "total": total]], in: nil, in: .page, completionHandler: nil)
+    private func notificationFireDate(_ trigger: UNNotificationTrigger?) -> Date? {
+        if let t=trigger as? UNCalendarNotificationTrigger {return t.nextTriggerDate()}
+        if let t=trigger as? UNTimeIntervalNotificationTrigger {return t.nextTriggerDate()}
+        return nil
+    }
+    private func sendReminderStatus(_ authorization: String, pending: Int, total: Int, nextReminder: Double = 0, errors: Int = 0, alertsEnabled: Bool = true) {
+        web.callAsyncJavaScript("window.receiveReminderStatus(status);", arguments: ["status": ["authorization": authorization, "pending": pending, "total": total, "nextReminder":nextReminder, "errors":errors, "alertsEnabled":alertsEnabled]], in: nil, in: .page, completionHandler: nil)
     }
 
-    private func chooseScreenshots() {
-        var configuration = PHPickerConfiguration(photoLibrary: .shared())
-        configuration.filter = .images
-        configuration.selectionLimit = 30
-        let picker = PHPickerViewController(configuration: configuration)
-        picker.delegate = self
-        present(picker, animated: true)
-    }
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         if let id = profilePickerID {
@@ -1165,43 +1188,6 @@ final class TrackerController: UIViewController, WKScriptMessageHandler, WKNavig
                 }
             }
             return
-        }
-        guard !results.isEmpty else { return }
-        let group = DispatchGroup()
-        let lock = NSLock()
-        var texts = Array(repeating: "", count: results.count)
-        for (index, result) in results.enumerated() {
-            guard result.itemProvider.canLoadObject(ofClass: UIImage.self) else { continue }
-            group.enter()
-            result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
-                defer { group.leave() }
-                guard let image = object as? UIImage else { return }
-                // Normalize orientation before passing a CGImage to Vision.
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1
-                let normalized = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
-                guard let cgImage = normalized.cgImage else { return }
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.usesLanguageCorrection = true
-                let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-                guard (try? handler.perform([request])) != nil else { return }
-                let observations = (request.results ?? []).sorted {
-                    let delta = $0.boundingBox.midY - $1.boundingBox.midY
-                    return abs(delta) > 0.02 ? delta > 0 : $0.boundingBox.minX < $1.boundingBox.minX
-                }
-                let recognized = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-                lock.lock(); texts[index] = recognized; lock.unlock()
-            }
-        }
-        group.notify(queue: .main) { [weak self] in
-            guard let self = self else { return }
-            let combined = texts.filter { !$0.isEmpty }.joined(separator: "\n")
-            guard !combined.isEmpty else { self.alert("No text detected", "Choose a clear screenshot of your subscriptions or receipts."); return }
-            // A parameter is passed as data, not interpolated as executable code.
-            self.web.callAsyncJavaScript("window.receiveScanText(text);", arguments: ["text": combined], in: nil, in: .page) { result in
-                if case .failure = result { self.alert("Import unavailable", "Try copying the text and pasting it into Scan & import.") }
-            }
         }
     }
     private func shareFile(_ body: Any) {
