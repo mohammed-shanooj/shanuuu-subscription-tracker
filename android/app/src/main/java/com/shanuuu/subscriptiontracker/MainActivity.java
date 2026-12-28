@@ -13,10 +13,6 @@ import android.webkit.*;
 import android.widget.*;
 import androidx.core.content.FileProvider;
 import androidx.webkit.*;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -26,7 +22,7 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN="https://appassets.androidplatform.net", HOME=ORIGIN+"/assets/web/index.html";
-    private static final int PICK_FILES=100, PICK_PROFILE=101, PICK_SCAN=102, NOTIFY=103;
+    private static final int PICK_FILES=100, PICK_PROFILE=101, NOTIFY=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private WebView web;private AccountService account;private ValueCallback<Uri[]> fileCallback;
     private String pickerAccount;private volatile boolean destroyed, loaded;
@@ -96,11 +92,11 @@ public final class MainActivity extends Activity {
             switch(name){
                 case "savePlans":if(body instanceof String)account.saveRecord((String)body);break;
                 case "shareFile":shareFile(b);break;
-                case "scanPhotos":pickScan(account.current.id);break;
-                case "syncReminders":{JSONArray events=b.optJSONArray("events");if(events!=null)js("receiveReminderStatus",ReminderReceiver.schedule(this,account.current.id,events));break;}
+
+                case "syncReminders":{JSONArray events=b.optJSONArray("events");if(events!=null)js("receiveReminderStatus",ReminderReceiver.schedule(this,account.current.id,events,b.optBoolean("repair",false)));break;}
                 case "requestNotifications":requestNotifications();break;
                 case "openSettings":runOnUiThread(()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));break;
-                case "testNotification":if(ReminderReceiver.granted(this)){ReminderReceiver.notify(this,9823,"Shanuuu’s","Your subscription reminders are enabled.");}else toast("Enable notifications first.");break;
+                case "testNotification":if(ReminderReceiver.granted(this)){ReminderReceiver.notify(this,9823,"Shanuuu’s","Your subscription reminders are enabled.");}else requestNotifications();break;
                 case "startTrial":account.billing("billingCreate",AccountService.obj("plan","trial","billing_mode","prepaid"));break;
                 case "settingsAction":settingsAction(b);break;
             }
@@ -167,23 +163,13 @@ public final class MainActivity extends Activity {
     });}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==NOTIFY)jsNoArgs("refreshTracker");}
     void pickProfile(String id){runOnUiThread(()->{pickerAccount=id;try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),PICK_PROFILE);}catch(Exception e){toast("Photo picker unavailable.");}});}
-    void pickScan(String id){runOnUiThread(()->{pickerAccount=id;try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),PICK_SCAN);}catch(Exception e){toast("Photo picker unavailable.");}});}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         ArrayList<Uri> uris=new ArrayList<>();if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount()&&i<10;i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());}
         if(request==PICK_FILES){if(fileCallback!=null)fileCallback.onReceiveValue(uris.isEmpty()?null:uris.toArray(new Uri[0]));fileCallback=null;return;}
         String owner=pickerAccount;pickerAccount=null;if(uris.isEmpty()||owner==null)return;
         if(request==PICK_PROFILE){submit(()->{if(!sameAccount(owner))return;try(InputStream in=getContentResolver().openInputStream(uris.get(0))){byte[] bytes=AccountService.readBytes(in,15_000_000);savePhoto(owner,bytes,true);}catch(Exception e){toast("Could not read profile photo.");}});}
-        if(request==PICK_SCAN){submit(()->{if(sameAccount(owner))runOnUiThread(()->{toast("Recognizing screenshot text…");TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);scanNext(recognizer,uris,0,new StringBuilder(),owner);});});}
     }
     boolean sameAccount(String id){return account.current!=null&&id.equals(account.current.id);}
-    private void scanNext(TextRecognizer recognizer,ArrayList<Uri> uris,int index,StringBuilder words,String owner){
-        if(index>=uris.size()){recognizer.close();submit(()->{if(sameAccount(owner))js("receiveScanText",words.toString());});return;}
-        try{
-            // Recognize the selected image using the bundled, on-device model.
-            InputImage image=InputImage.fromFilePath(this,uris.get(index));
-            recognizer.process(image).addOnSuccessListener(t->{if(words.length()<100000)words.append(t.getText()).append("\n\n");}).addOnCompleteListener(t->scanNext(recognizer,uris,index+1,words,owner));
-        }catch(Exception e){scanNext(recognizer,uris,index+1,words,owner);}
-    }
     void loadAvatar(String id,String raw){
         if(raw==null||raw.isEmpty()||account.prefs.contains(account.scoped("photo"))||account.prefs.getBoolean(account.scoped("customPhoto"),false))return;
         submit(()->{try{if(!sameAccount(id))return;Uri u=Uri.parse(raw);String h=u.getHost();if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||u.getPort()!=-1||!(h.equals("avatars.githubusercontent.com")||h.equals("googleusercontent.com")||h.endsWith(".googleusercontent.com")))return;
