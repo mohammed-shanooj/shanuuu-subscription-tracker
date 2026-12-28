@@ -85,3 +85,26 @@ const finalList = run("plans()");
 for(let n=1;n<=15;n++) assert.ok(finalList.includes("Regression "+n+"<"),"record "+n);
 assert.match(run("dashboard()"),/data-quick="add"/);
 console.log("Subscription entry: persistent Add button, 15 actual form submissions and simulated account reload passed (mock bridge only).");
+
+// Native cloud restore preserves cloud record IDs and rejects stale/open-form restores.
+run(app.slice(app.indexOf("// Cloud restores")));
+run('$("#overlay").classList.contains=()=>true; trackerAuth.ready=true');
+const expected=run('JSON.stringify(data)');
+const beforeCloud=JSON.parse(expected);
+const remote=JSON.parse(expected);remote.items=remote.items.slice(0,2);
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(remote)+',"stale")'),null);
+assert.equal(run('JSON.stringify(data)'),expected);
+run('$("#overlay").classList.contains=()=>false');
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(remote)+','+JSON.stringify(expected)+')'),null);
+run('$("#overlay").classList.contains=()=>true');
+const restored=JSON.parse(run('window.restoreNativeCloudRecords('+JSON.stringify(remote)+','+JSON.stringify(expected)+')'));
+assert.deepEqual(restored.items.map(x=>x.id),beforeCloud.items.slice(0,2).map(x=>x.id));
+assert.equal(restored.items.length,2);
+
+const newExpected=run('JSON.stringify(data)');
+const sample={...restored,demo:true};
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(sample)+','+JSON.stringify(newExpected)+')'),null);
+const bad=JSON.parse(JSON.stringify(restored));bad.items[0].renewal="not an amount";
+assert.equal(run('window.restoreNativeCloudRecords('+JSON.stringify(bad)+','+JSON.stringify(newExpected)+')'),null);
+assert.equal(run('JSON.stringify(data)'),newExpected);
+console.log("Cloud restore: stable IDs, stale/open-sheet protection, sample and malformed record rejection passed.");
