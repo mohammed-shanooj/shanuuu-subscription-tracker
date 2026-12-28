@@ -1,5 +1,5 @@
 /* Subledger offline app shell. Subscription records remain in localStorage. */
-const CACHE = "subledger-shell-about-preview-v1";
+const CACHE = "subledger-shell-layout-v1";
 const BASE = new URL("./", self.location.href);
 const files = [
   ["./", /text\/html/i],
@@ -9,7 +9,8 @@ const files = [
   ["./v2.css", /text\/css/i],
   ["./v2.js", /javascript|ecmascript/i],
   ["./brand-extra.js", /javascript|ecmascript/i],
-  ["./importer.js", /javascript|ecmascript/i],
+  ["./cloud-sync.js", /javascript|ecmascript/i],
+  ["./brand-maintenance.js", /javascript|ecmascript/i],
   ["./catalog.js", /javascript|ecmascript/i],
   ["./features.js", /javascript|ecmascript/i],
   ["./manifest.webmanifest", /json|manifest/i],
