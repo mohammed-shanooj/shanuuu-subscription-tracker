@@ -38,6 +38,7 @@ final class AccountService {
     final MainActivity activity;
     final SharedPreferences prefs;
     final String base,key;
+    final CloudService cloud;
     Session current,recovery;
     Challenge challenge;
     boolean remember;
@@ -51,6 +52,7 @@ final class AccountService {
         }
         Uri u=Uri.parse(base);
         if(!"https".equals(u.getScheme())||u.getHost()==null||!u.getHost().endsWith(".supabase.co")||u.getUserInfo()!=null||u.getPort()!=-1||u.getQuery()!=null||u.getFragment()!=null||!(u.getPath()==null||u.getPath().isEmpty())||!key.startsWith("sb_publishable_"))throw new IOException("Invalid account config.");
+        cloud=new CloudService(this);
     }
     static byte[] readBytes(InputStream in,int limit) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;
@@ -147,7 +149,7 @@ final class AccountService {
         try{JSONArray rows=(JSONArray)authorized("/rest/v1/tracker_members?select=member_number,paid_plan,paid_until","GET",null);if(rows.length()==1){JSONObject m=rows.getJSONObject(0);long n=m.optLong("member_number",0);if(n>=11111){member=m;prefs.edit().putLong(scoped("memberNumber"),n).apply();emitProfile("");}}}catch(Exception ignored){}
     }
     void enter(Session s,boolean save,boolean ask)throws Exception{
-        current=s;member=new JSONObject();challenge=null;recovery=null;
+        cloud.reset();current=s;member=new JSONObject();challenge=null;recovery=null;
         remember=save&&!ask;boolean stored=secureWrite("refresh",remember?s.refresh:null);
         prefs.edit().putString("activeAccount",s.id).putBoolean("rememberActive",remember&&stored).apply();
         emit(obj("event","session","user",profile(),"records",record(),"trialStart",0,"rememberSaved",stored));
@@ -160,7 +162,7 @@ final class AccountService {
         if(!remember)activity.toast("Could not save sign-in. Sign in again next time.");
     }
     void clear(){
-        current=null;member=new JSONObject();recovery=null;challenge=null;remember=false;
+        cloud.reset();current=null;member=new JSONObject();recovery=null;challenge=null;remember=false;
         secureWrite("refresh",null);secureWrite("oauth",null);
         ReminderReceiver.cancelAll(activity);prefs.edit().remove("activeAccount").putBoolean("rememberActive",false).commit();
         activity.jsNoArgs("clearTrackerAccount");
