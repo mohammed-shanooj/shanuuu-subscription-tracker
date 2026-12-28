@@ -66,7 +66,7 @@ function settingsV2(){
  '<div class="v2-note">Your sign-in identity is verified by Supabase. Subscription records stay on this device until you choose cloud backup or automatic sync. Cloud records are linked to your account and can be synchronized with other signed-in devices. Profile overrides and exported backups remain local. <a href="https://shanuuu.xyz/privacy" target="_blank" rel="noopener noreferrer">Read the current privacy policy.</a></div>'+
  v2Group("Your information",v2Row("↓","Download your data","Save or share a JSON file",'data-v2-action="accountExport"')+v2Row("▤","Subscription backup","Export a file you can restore",'id="exportData"')+v2Row("!","Danger zone","Request account deletion",'data-v2-page="danger"',"v2-danger"));
  case "danger":return v2Header("Danger zone","Account deletion and local storage.")+
- '<div class="v2-warning"><h2>Delete your account</h2><p>Send an account deletion request to support. Support must verify your identity and remove your account securely. This does not immediately delete your account or cancel subscriptions.</p><button class="v2-destructive" data-v2-action="deleteOnline">Verify online deletion (when available)</button><button class="secondary" data-v2-action="deleteRequest">Request deletion through support</button></div>'+
+ '<div class="v2-warning"><h2>Request account deletion</h2><p>Send an account deletion request to support. Support must verify your identity and remove your account securely. This does not immediately delete your account or cancel subscriptions.</p><button class="secondary" data-v2-action="deleteRequest">Request deletion through support</button></div>'+
  v2Group("Local records",v2Row("↓","Export backup first","Save your subscriptions before erasing",'id="exportData"')+v2Row("!","Clear all plans","Permanently remove this account’s local subscriptions",'id="clearData"',"v2-danger"));
  case "notifications":return v2Header("Notifications","Stay ahead of renewal and expiration dates.")+
  '<div class="v2-info-card"><h2>iPhone notifications</h2><p id="reminderStatus">'+esc(reminderDescription())+'</p><button class="primary" id="enableReminders">'+(reminderStatus.authorization==="denied"?"Open Settings":remindersGranted()?"Notification settings":"Enable notifications")+'</button></div>'+
@@ -181,7 +181,6 @@ document.addEventListener("click", e=>{
  case "cloudInspect":v2Native("cloudInspect");break
  case "cloudUpload":if(confirm("Upload this iPhone copy to your account, replacing the compared cloud copy? Export a backup first."))v2Native("cloudUpload",{expected:JSON.stringify(data)});break
  case "cloudRestore":if(confirm("Restore the compared cloud copy onto this iPhone, replacing local plans? Export a backup first."))v2Native("cloudRestore",{expected:JSON.stringify(data)});break
- case "deleteOnline":if(confirm("Request an email verification code for permanent deletion? Export your records first."))v2Native("deleteOnline");break
  case "deleteRequest":if(confirm("Open an account deletion request to support? Your account will not be deleted immediately."))v2Native("deleteRequest");break
  case "logout":if(confirm("Sign out of this device? Your saved plans remain here."))authSend("logout");break
  case "logoutAll":if(confirm("Sign out of all sessions? Other devices will need to sign in again."))authSend("logoutAll");break
