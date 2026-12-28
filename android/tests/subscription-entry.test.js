@@ -46,6 +46,12 @@ run(app.slice(0,app.indexOf("// On supported browsers")));
 run('function updateConnection(){}; active="plans";');
 const assertAdd = () => assert.match(run("plans()"), /<button[^>]+class="primary plans-add"[^>]+data-add[^>]*>[^<]*Add plan/);
 assertAdd();
+const home=run("dashboard()");
+assert.ok(home.indexOf("membership-banner")<home.indexOf("home-estimate")&&home.indexOf("home-estimate")<home.indexOf("home-upcoming")&&home.indexOf("home-upcoming")<home.indexOf("quick-grid"));
+assert.doesNotMatch(home,/Find subscriptions|scan-banner|Scan &amp; import/);
+assert.equal(run('nav.length'),4);assert.equal(run('nav.some(([key])=>key==="scan")'),false);
+assert.ok(run("plans()").indexOf('id="planRows"')<run("plans()").indexOf('class="plans-add-wrap"'));
+assert.ok(run("plans()").includes('id="planRows"'));
 for (let n=1;n<=15;n++){
   // Start with a restrictive filter and use the visible Add action, not a
   // direct mutation of the data array.
