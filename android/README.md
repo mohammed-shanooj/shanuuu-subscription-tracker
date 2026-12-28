@@ -23,5 +23,8 @@ Shared UI regression tests exercise the tracker, auth mock bridge, plan prices, 
 - Revision-checked compare-and-swap uploads; concurrent changes, empty copies and sample records stop automatic synchronization. A manual comparison and explicit decision are required to resolve conflicts.
 - Restore preserves subscription IDs, rejects malformed renewal amounts, and never starts while a plan form is open. Export a backup before replacing either copy.
 - More bundled static brand artwork: 464 of 1,627 catalog entries use a verified mark or explicit parent-brand alias; others keep initials. Attribution is in the bundled notices.
-- Online account deletion remains unavailable until a safe, end-to-end verification of the server-side workflow. Use support in the meantime. No live membership billing changes.
+- Account deletion is support-only; automatic deletion is not available. No live membership billing changes.
 - Existing local data remains device/account-scoped. Real-device notification, OAuth, and cross-device sync smoke tests are still required before public release.
+
+## 1.2.1 — private patch
+- Removed the automated online account-deletion option and native endpoint integration. Account-deletion requests remain available through verified support. Cloud backup, local record clearing and existing accounts are unchanged.
