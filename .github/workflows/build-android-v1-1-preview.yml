@@ -1,0 +1,39 @@
+name: Validate Android V1.1 preview (no release)
+on:
+  push:
+    branches: [feature/android-v1.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/feature/android-v1.1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Test shared tracker UI
+        run: node --test tests/*.test.js
+      - name: Compile and verify Android preview
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle --no-daemon :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='com.shanuuu.subscriptiontracker' versionCode='2' versionName='1.1'"
+          sha256sum "$apk"

@@ -7,8 +7,8 @@ vm.runInContext(fs.readFileSync(path.join(web,"features.js"),"utf8").split("// D
 vm.runInContext(fs.readFileSync(path.join(web,"v2.js"),"utf8"),c);
 const run=src=>vm.runInContext(src,c);
 const root=run("settingsV2()");
-for(const label of ["Account details","Devices &amp; sessions","Cancel a subscription","Request a refund","Open Google Play subscriptions","Contact Support","Send feedback","Rate Shanuuu’s","Invite friends","Backup &amp; restore","Notifications"])assert.ok(root.includes(label),label);
-for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
+for(const label of ["Account details","Devices &amp; sessions","Cancel a subscription","Request a refund","Open Google Play subscriptions","Contact Support","Send feedback","Rate Shanuuu’s","Invite friends","Backup &amp; restore","Notifications","About Shanuuu’s"])assert.ok(root.includes(label),label);
+for(const page of ["account","devices","privacy","danger","notifications","preferences","data","feedback","cancel","refund","about"]){const h=run("v2SettingsPage="+JSON.stringify(page)+";settingsV2()");assert.ok(h.includes('data-v2-page="root"'));assert.ok(h.length>300)}
 assert.ok(run('v2SettingsPage="account";settingsV2()').includes("GitHub"));
 assert.ok(run('v2SettingsPage="data";settingsV2()').includes("Previous device-only backup"));
 const feedback=run('v2SettingsPage="feedback";settingsV2()');
@@ -53,3 +53,5 @@ assert.ok(run('showV2Membership();sheet').includes('data-plan="trial" data-mode=
 run('trackerAuth.user.id="different-account"');
 assert.equal(run('membershipTitle()'),"Free plan");
 console.log("v2 settings, membership, bridge gating and no-guest checks passed (mock only).");
+
+assert.ok(run('v2SettingsPage="about";settingsV2()').includes("https://shanuuu.firmseal128.chatgpt.site/privacy"));
