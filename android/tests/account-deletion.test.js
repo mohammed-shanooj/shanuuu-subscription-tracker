@@ -1,0 +1,3 @@
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+test("Android native deletion has no automated endpoint",()=>{const src=fs.readFileSync(path.join(__dirname,"../app/src/main/java/com/shanuuu/subscriptiontracker/MainActivity.java"),"utf8");assert.doesNotMatch(src,/deleteOnline|deleteAccount\(|\/functions\/v1\/account-deletion/);assert.match(src,/case "deleteRequest"/)});
+test("Android supports only manual deletion requests",()=>{const src=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/web/v2.js"),"utf8");assert.doesNotMatch(src,/deleteOnline|Verify online deletion/);assert.match(src,/data-v2-action="deleteRequest"/)});
