@@ -71,14 +71,14 @@ function schedulePanel(items,heading="Next 12 months",s=today()){
  if(tail.length)months.push('<details class="forecast-month"><summary>'+esc(asDate(anniversary.slice(0,7)+"-01").toLocaleDateString("en-IN",{month:"long",year:"numeric"}))+'<small>Through '+esc(dateFmt(anniversary))+'</small></summary>'+tail.map(i=>'<div class="forecast-row"><span>'+esc(dateFmt(i.date))+'</span><div><b>'+esc(i.name)+'</b><small>'+esc(i.eventKind||dateLabel(i))+'</small></div><span>'+esc(priceLabel(i))+'</span></div>').join("")+'</details>');
  return '<section class="panel forecast-panel"><div class="panel-head"><h2>'+esc(heading)+'</h2></div><p class="tiny">Projected dates from '+esc(dateFmt(s))+' through '+esc(dateFmt(anniversary))+'. Automatic renewals are projected; manual renewals show only the next due date. Fixed-term plans show their expiry, and lifetime plans show an optional review date.</p>'+months.join("")+'</section>';
 }
-function syncReminders(prompt=false){
+function syncReminders(prompt=false,repair=false){
  if(typeof trackerAuth!=="undefined"&&!trackerAuth.ready)return;
  if(!window.webkit?.messageHandlers?.syncReminders)return;
  const events=data.demo?[]:upcomingEvents();
  // Schedule dated fixed-term plans even if they expire more than 12 months from today.
  if(!data.demo)for(const i of data.items){if(!i.auto&&i.type!=="cancelled"&&validDate(i.date)&&i.date>addMonths(today(),12)){events.push({...i,eventKind:dateLabel(i)})}}
  const payload=events.filter(i=>i.remind!==false).map(i=>({id:i.id,date:i.date,name:i.name,kind:i.eventKind||dateLabel(i),price:i.type==="trial"&&i.auto&&i.renewal?money(i.renewal,i.currency)+" expected":priceLabel(i)}));
- window.webkit.messageHandlers.syncReminders.postMessage({events:payload,requestPermission:false});
+ window.webkit.messageHandlers.syncReminders.postMessage({events:payload,requestPermission:false,repair:!!repair});
  if(prompt)window.webkit?.messageHandlers?.requestNotifications?.postMessage({});
 }
 window.receiveReminderStatus=function(s){
@@ -86,14 +86,15 @@ window.receiveReminderStatus=function(s){
  const el=document.getElementById("reminderStatus"),btn=document.getElementById("enableReminders"),test=document.getElementById("testReminders");
  if(el)el.textContent=reminderDescription();
  if(btn)btn.textContent=reminderStatus.authorization==="denied"?"Open Settings":remindersGranted()?"Notification settings":"Enable notifications";
- if(test)test.disabled=!remindersGranted();
+ if(test)test.disabled=false;
+ const repair=document.getElementById("repairReminders");if(repair)repair.disabled=false;
 };
 function remindersGranted(){return ["authorized","provisional","ephemeral"].includes(reminderStatus.authorization)}
 function reminderDescription(){
  if(!window.webkit?.messageHandlers?.requestNotifications)return "Native notifications require the Android APK. Export calendar reminders instead.";
  const a=reminderStatus.authorization;
  if(a==="denied")return "Notifications are off. Tap Open Settings, then allow notifications for Shanuuu’s.";
- if(remindersGranted())return reminderStatus.pending+" reminder dates scheduled"+(reminderStatus.total>reminderStatus.pending?"; open the app regularly to refresh later dates.":".")+" Alerts are scheduled around 9:00 AM the day before; Android battery settings may delay delivery. Send a test notification below.";
+ if(remindersGranted()){const next=Number(reminderStatus.nextReminder)||0;const notice=reminderStatus.alertsEnabled===false?" Alerts may be delivered quietly. Enable banners and sounds in system Settings.":"";const errors=Number(reminderStatus.errors||0);return reminderStatus.pending+" reminders scheduled"+(reminderStatus.total>reminderStatus.pending?"; open the app regularly to refresh later dates.":".")+" Alerts are scheduled around 9:00 AM the day before; Android battery settings may delay delivery. Send a test notification below."+(next?" Next scheduled: "+new Date(next).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+".":" No future alert is currently queued.")+(errors?" "+errors+" reminder requests could not be scheduled; use Repair reminders.":"")+notice;}
  if(a==="error")return "Android could not authorize notifications. Open notification settings or try enabling again.";
  return "Tap Enable notifications and choose Allow when Android asks. No saved plan is required.";
 }
@@ -120,4 +121,5 @@ document.addEventListener("click",e=>{
  }
  if(button.id==="nativeNotificationSettings")window.webkit?.messageHandlers?.openSettings?.postMessage({});
  if(button.id==="testReminders")window.webkit?.messageHandlers?.testNotification?.postMessage({});
+ if(button.id==="repairReminders"){toast("Checking notification permissions and rebuilding reminder schedule…");syncReminders(!remindersGranted(),true);}
 });
